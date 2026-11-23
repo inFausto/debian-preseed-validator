@@ -1,0 +1,23 @@
+# Preseed Validator:  docker build --network=host -t preseed-validator:latest . && docker compose up -d   ->  http://localhost:8765
+# (not `docker compose up --build`: recent Compose refuses the host network for the image build)
+services:
+  preseed-validator:
+    build:
+      context: .
+      network: host               # apt-get in the Dockerfile uses the host network
+    image: preseed-validator:latest
+    container_name: preseed-validator
+    # live-build (ISO build) mounts /proc and creates device nodes in its chroot
+    privileged: true
+    # host network: the ISO build downloads ~1 GB, and on some hosts the bridge network
+    # cannot reach the internet (firewall/VPN, lost docker rules, blocked DNS fallback).
+    # The server listens on 127.0.0.1 only (see the Dockerfile): the app can start privileged builds.
+    network_mode: host
+    volumes:
+      - preseed-validator-data:/data     # jobs: generated trees, logs, ISOs
+    # environment:
+    #   PRESEED_VALIDATOR_ALLOWED_HOSTS: builder.lan   # extra Host names if published beyond localhost
+    restart: unless-stopped
+
+volumes:
+  preseed-validator-data:
