@@ -22,9 +22,9 @@ a VM harness proves any preseed with a real install. The test matrix is not writ
 
 1. ~~VM test harness~~: `tools/test-install.sh` (any preseed via netboot, or a built ISO). Both modes
    pass on trixie with KVM, BIOS and UEFI.
-2. ~~Test matrix~~: `tools/test-matrix.sh` + `tests/matrix.tsv`. Still to add: LVM/crypto, no network.
+2. ~~Test matrix~~: `tools/test-matrix.sh` + `tests/matrix.tsv` (LVM, offline, no SSH included). Still to add: crypto.
 3. Generate only tested combinations.
-4. Scheduled re-runs on every Debian point release.
+4. ~~Scheduled re-runs on every Debian point release~~: `.github/workflows/matrix.yml`.
 5. ~~`--playbook`~~ in the harness: run an Ansible playbook on the fresh VM, twice (second run `changed=0`).
 6. CLI, then MCP server.
 
@@ -44,20 +44,28 @@ is sent to the harness. Extra boot options are opt-in with `--boot-args`.
 
 PASS means the install finished by itself and the installed disk answered with an SSH banner (or a
 serial login prompt). On a timeout it prints the pending debconf question and the end of the installer log.
-Needs QEMU (KVM recommended), curl, cpio, gzip, python3, and bsdtar for `--iso`. Logs go to `out/test/`.
+Netboot files are verified through Debian's signed `InRelease` (gpgv + `debian-archive-keyring`). A failed
+install also leaves a screenshot of the installer (`screen.png`). Needs QEMU (KVM recommended), curl, cpio,
+gzip, python3, gpgv, and bsdtar for `--iso`. Logs go to `out/test/`.
 
-More options: `--uefi` (OVMF), `--disks N`, `--disk-bus virtio|sata|nvme`, and `--iso X --preseed P`
+More options: `--uefi` (OVMF), `--disks N`, `--disk-bus virtio|sata|nvme`, `--media usb|cdrom`,
+`--no-network` (install without a network card), `--serial-target` (login prompt on the serial port of the
+installed system, for profiles without SSH), and `--iso X --preseed P`
 (the ISO's own installer with another preseed, to test preseed-level options without a rebuild).
 `--ssh USER --key FILE` logs in after the boot and checks what Ansible needs: passwordless sudo, python3.
 
-## Test matrix
+## Test matrix and CI
 
 ```sh
 tools/test-matrix.sh --iso BASE.iso --profile BASE.json [--ssh USER --key FILE] [-j 3]
 ```
 
 Runs every case of `tests/matrix.tsv` (profile overrides + harness options) as a real install on the base ISO
-and writes `out/matrix/<timestamp>/results.md`. Latest run: `tests/matrix-results.md` (11/11 PASS, with the example playbook). Only preseed-level options can vary per case: packages and files
+and writes `out/matrix/<timestamp>/results.md`. `tools/ci-matrix.sh` does the whole proof in one command: base ISO
+from `tests/base-profile.json`, every case, the example playbook, `tests/matrix-results.md`.
+
+GitHub Actions: `check` (every push: tests + netboot self-check, BIOS and UEFI) and `matrix` (`tools/ci-matrix.sh`
+weekly, by hand, and whenever Debian publishes a new trixie installer; commits the refreshed results). Only preseed-level options can vary per case: packages and files
 added to the system come from the base ISO.
 
 ## Ansible

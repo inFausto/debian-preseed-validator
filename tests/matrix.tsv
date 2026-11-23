@@ -11,3 +11,8 @@ lock-root	{"accounts": {"lock_root": true, "root_password": ""}}
 en-us-reboot	{"system": {"locale": "en_US", "keyboard": "us", "timezone": "America/New_York"}, "install": {"after_install": "reboot"}}
 de-uefi	{"system": {"locale": "de_DE", "keyboard": "de", "timezone": "Europe/Berlin"}}	--uefi
 bios-cdrom	{}	--media cdrom
+lvm	{"install": {"lvm": true}}	
+lvm-multi-uefi	{"install": {"lvm": true, "partitioning": "multi"}}	--uefi --disk-bus nvme
+offline	{}	--no-network
+ssh-off	{"services": {"ssh": false, "ansible": false}}	--serial-target --no-ansible
+offline-uefi	{}	--no-network --uefi

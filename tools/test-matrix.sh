@@ -9,6 +9,7 @@
 # the ISO's own installer (tools/test-install.sh --iso BASE.iso --preseed case.cfg OPTIONS).
 # Only preseed-level options vary: packages and rootfs files come from the base ISO, so the
 # overrides must not change the user name, packages or services that write files.
+# A case with the option --no-ansible does not get --ssh/--key/--playbook (e.g. SSH turned off).
 # Results: out/matrix/<timestamp>/results.md (+ one log per case). Exit 0 only if all pass.
 # =============================================================================
 set -euo pipefail
@@ -51,8 +52,10 @@ PY
         echo "FAIL: invalid profile: $(cat "$M/$name.log")" >> "$M/$name.log"
         return
     fi
+    local ssh=("${SSH[@]}")
+    case " $opts " in *" --no-ansible "*) ssh=(); opts=${opts//--no-ansible/} ;; esac
     # shellcheck disable=SC2086  # options are words from the cases file
-    "$REPO/tools/test-install.sh" --iso "$ISO" --preseed "$M/$name.cfg" --timeout 30 "${SSH[@]}" $opts >> "$M/$name.log" 2>&1 || true
+    "$REPO/tools/test-install.sh" --iso "$ISO" --preseed "$M/$name.cfg" --timeout 30 "${ssh[@]}" $opts >> "$M/$name.log" 2>&1 || true
 }
 
 names=()
@@ -83,6 +86,8 @@ fails=0
             detail=$( (grep -h -m1 -e '^FAIL' "$log" || tail -1 "$log") | sed 's/|/\\|/g')
             q=$(grep -o 'pending question: .*' "$log" | sed 's/pending question: //' || true)
             [ -n "$q" ] && detail="$detail — question: $q"
+            s=$(grep -o 'screenshot of the installer: .*' "$log" | sed 's/.*: //' || true)
+            [ -n "$s" ] && detail="$detail — screenshot: $s"
         fi
         echo "| $name | ${opts:-—} | $res | ${mins:+~$mins min} | $detail |"
     done < "$M/cases"

@@ -1,0 +1,78 @@
+name: matrix
+
+# Full proof: base ISO + every case of tests/matrix.tsv + the example playbook (tools/ci-matrix.sh).
+# Runs weekly, by hand, and whenever Debian publishes a new trixie installer (daily check of
+# its SHA256SUMS against tests/installer.id). On success it commits the refreshed results.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: matrix
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  detect:
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.id.outputs.run }}
+      installer: ${{ steps.id.outputs.installer }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: id
+        run: |
+          id=$(curl -fsSL https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/SHA256SUMS | sha256sum | cut -c1-64)
+          echo "installer=$id" >> "$GITHUB_OUTPUT"
+          run=false
+          [ "$id" != "$(cat tests/installer.id)" ] && { echo "new installer: $id"; run=true; }
+          [ "$(date -u +%u)" = 1 ] && run=true                      # weekly, Monday
+          [ "${{ github.event_name }}" = workflow_dispatch ] && run=true
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  matrix:
+    needs: detect
+    if: needs.detect.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install QEMU, bsdtar, Ansible
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf cpio libarchive-tools ansible-core
+      - name: Base ISO + matrix + playbook
+        run: |
+          echo "${{ needs.detect.outputs.installer }}" > tests/installer.id
+          tools/ci-matrix.sh -j 2
+      - name: Summary
+        if: always()
+        run: cat tests/matrix-results.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: matrix
+          path: |
+            tests/matrix-results.md
+            out/matrix/
+            out/ci/base/build.log
+            out/test/*/installer.log
+            out/test/*/screen.png
+            out/test/*/playbook-*.log
+      - name: Commit the results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/matrix-results.md tests/installer.id
+          git diff --cached --quiet && exit 0
+          git commit -m "matrix: results for installer ${{ needs.detect.outputs.installer }}"
+          git pull --rebase -q && git push

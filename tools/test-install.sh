@@ -20,6 +20,11 @@
 #                      (passwordless sudo, python3); also makes a missing SSH banner a failure
 #   --playbook FILE    with --ssh/--key: run an Ansible playbook (hosts: all) on the fresh VM, twice:
 #                      both runs must succeed and the second must report changed=0 (safe to re-run)
+#   --no-network       install without a network card (the 1st boot has one again); no installer
+#                      log then: a failure is shown by the screenshot only
+#   --serial-target    give the INSTALLED system a serial console, so a system without SSH can be checked
+#                      by its login prompt: appends "debian-installer/add-kernel-opts" to the preseed (any
+#                      console=ttyS on the installer's own command line moves d-i to serial = English only)
 #   --boot-args "..."  extra installer boot options (e.g. "auto=true priority=critical")
 #   --keep             keep the disk image after a pass
 #
@@ -30,17 +35,19 @@
 #
 # PASS = the install ends by itself (power off or reboot) AND the installed disk answers with
 #        an SSH banner (or a login prompt, if the installed system has a serial console).
-# FAIL = timeout/crash: the pending debconf question and the end of the installer log.
+# FAIL = timeout/crash: the pending debconf question, the end of the installer log and a
+#        screenshot of the installer (screen.png in the work dir).
 # Exit: 0 pass, 1 install failed, 2 installed system did not boot (or no SSH login),
 #       3 usage/missing tools, 4 playbook failed or not idempotent.
 # Work dir: out/test/<timestamp>/ (serial logs, disk), printed at the end.
-# Needs: qemu-system-x86_64 qemu-img curl cpio gzip sha256sum python3 (bsdtar for --iso, OVMF for --uefi);
+# Needs: qemu-system-x86_64 qemu-img curl cpio gzip sha256sum python3; netboot: gpgv + debian-archive-keyring;
+#        bsdtar for --iso; OVMF for --uefi;
 #        /dev/kvm recommended.
 # =============================================================================
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 
-PRESEED= ISO= DIST=trixie TIMEOUT=40 DISK=20 KEEP=0 USER_ARGS= UEFI=0 DISKS=1 BUS=virtio SSH_USER= SSH_KEY= MEDIA=usb PLAYBOOK=
+PRESEED= ISO= DIST=trixie TIMEOUT=40 DISK=20 KEEP=0 USER_ARGS= UEFI=0 DISKS=1 BUS=virtio SSH_USER= SSH_KEY= MEDIA=usb PLAYBOOK= NONET=0 SERIAL_TARGET=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --preseed) PRESEED=$(realpath "$2"); shift ;;
@@ -51,6 +58,8 @@ while [ $# -gt 0 ]; do
         --boot-args) USER_ARGS=$2; shift ;;
         --keep) KEEP=1 ;;
         --uefi) UEFI=1 ;;
+        --no-network) NONET=1 ;;
+        --serial-target) SERIAL_TARGET=1 ;;
         --media) MEDIA=$2; shift ;;
         --ssh) SSH_USER=$2; shift ;;
         --playbook) PLAYBOOK=$(realpath "$2"); shift ;;
@@ -85,6 +94,7 @@ if [ "$UEFI" = 1 ]; then
     [ -n "$OVMF_CODE" ] || { echo "ERROR: --uefi needs OVMF firmware (package edk2-ovmf or ovmf)"; exit 3; }
 fi
 need="qemu-system-x86_64 qemu-img curl cpio gzip sha256sum python3"
+[ -z "$ISO" ] && need="$need gpgv"
 [ -n "$ISO" ] && need="$need bsdtar"
 for c in $need; do command -v "$c" >/dev/null || { echo "ERROR: $c missing"; exit 3; }; done
 
@@ -107,9 +117,21 @@ if [ -z "$ISO" ]; then
     C="${XDG_CACHE_HOME:-$HOME/.cache}/debian-preseed-validator/netboot-$DIST"
     U="https://deb.debian.org/debian/dists/$DIST/main/installer-amd64/current/images"
     mkdir -p "$C"
-    # shortcut: SHA256SUMS fetched over https, not checked against the signed Release file;
-    # upgrade to a gpgv check of Release -> SHA256SUMS before running this in CI for others
+    # trust chain: InRelease (signed by the Debian archive keys) -> SHA256SUMS -> linux, initrd.gz
+    KEYRING=
+    for k in /usr/share/keyrings/debian-archive-keyring.pgp /usr/share/keyrings/debian-archive-keyring.gpg; do
+        [ -f "$k" ] && { KEYRING=$k; break; }
+    done
+    [ -n "$KEYRING" ] || { echo "ERROR: Debian archive keyring missing (package debian-archive-keyring)"; exit 3; }
+    curl -fsSL "https://deb.debian.org/debian/dists/$DIST/InRelease" -o "$C/InRelease"
+    gpgv --keyring "$KEYRING" --output "$C/Release" "$C/InRelease" 2> "$C/gpgv.log" \
+        || { echo "ERROR: InRelease signature check failed:"; cat "$C/gpgv.log"; exit 3; }
+    rsum=$(awk '/^SHA256:/ {f = 1; next} /^[^ ]/ {f = 0}
+                f && $3 == "main/installer-amd64/current/images/SHA256SUMS" {print $1}' "$C/Release")
+    [ -n "$rsum" ] || { echo "ERROR: installer SHA256SUMS not listed in the $DIST Release file"; exit 3; }
     curl -fsSL "$U/SHA256SUMS" -o "$C/SHA256SUMS.new"
+    echo "$rsum  $C/SHA256SUMS.new" | sha256sum -c --quiet \
+        || { echo "ERROR: SHA256SUMS does not match the signed Release file"; exit 3; }
     for f in linux initrd.gz; do
         sum=$(awk -v p="./netboot/debian-installer/amd64/$f" '$2 == p {print $1}' "$C/SHA256SUMS.new")
         [ -n "$sum" ] || { echo "ERROR: $f not in SHA256SUMS"; exit 3; }
@@ -140,6 +162,12 @@ else
     else EXTRA=(-drive "if=none,id=stick,format=raw,readonly=on,file=$ISO" -device qemu-xhci -device usb-storage,drive=stick,removable=on)
     fi
 fi
+if [ "$SERIAL_TARGET" = 1 ] && [ -z "$PRESEED" ]; then
+    # the ISO's own preseed, to append to it below
+    zcat "$INITRD" | (cd "$W" && cpio -i --quiet --to-stdout preseed.cfg) > "$W/iso-preseed.cfg" \
+        && [ -s "$W/iso-preseed.cfg" ] || { echo "ERROR: no /preseed.cfg in the ISO's installer"; exit 3; }
+    PRESEED="$W/iso-preseed.cfg"
+fi
 if [ -n "$PRESEED" ]; then
     # syntax first: cheap, catches malformed lines (format only, not the questions)
     if command -v debconf-set-selections >/dev/null; then
@@ -149,6 +177,10 @@ if [ -n "$PRESEED" ]; then
     # concatenated cpio archives in order, so an appended /preseed.cfg replaces the ISO's own
     cat "$INITRD" > "$W/initrd.gz"            # not cp: files extracted from an ISO are read-only
     mkdir -p "$W/inject" && cp "$PRESEED" "$W/inject/preseed.cfg"
+    if [ "$SERIAL_TARGET" = 1 ]; then
+        printf '\n# added by test-install.sh --serial-target: login prompt on the serial port\n%s\n' \
+            "d-i debian-installer/add-kernel-opts string console=tty0 console=ttyS0,115200n8" >> "$W/inject/preseed.cfg"
+    fi
     (cd "$W/inject" && echo preseed.cfg | cpio -H newc -o --quiet | gzip) >> "$W/initrd.gz"
     INITRD="$W/initrd.gz"
 fi
@@ -156,7 +188,7 @@ fi
 # -----------------------------------------------------------------------------
 # 2. Unattended install
 # -----------------------------------------------------------------------------
-VM=(qemu-system-x86_64 "${ACCEL[@]}" -m 2048 -smp 2 -display none -monitor none -no-reboot)
+VM=(qemu-system-x86_64 "${ACCEL[@]}" -m 2048 -smp 2 -display none -no-reboot)
 [ "$BUS" = sata ] && VM+=(-device ahci,id=ahci)
 for i in $(seq 1 "$DISKS"); do
     qemu-img create -q -f qcow2 "$W/disk$i.qcow2" "${DISK}G"
@@ -171,7 +203,7 @@ if [ "$UEFI" = 1 ]; then
     VM+=(-drive "if=pflash,format=raw,readonly=on,file=$OVMF_CODE" -drive "if=pflash,format=raw,file=$W/efivars.fd")
 fi
 what="${ISO:-netboot $DIST}${PRESEED:+ + $PRESEED}"
-echo "install: $what ($([ "$UEFI" = 1 ] && echo UEFI || echo BIOS), $DISKS x $BUS disk${ISO:+, ISO as $MEDIA}) (timeout ${TIMEOUT} min)"
+echo "install: $what ($([ "$UEFI" = 1 ] && echo UEFI || echo BIOS), $DISKS x $BUS disk${ISO:+, ISO as $MEDIA}$([ "$NONET" = 1 ] && echo ", no network")) (timeout ${TIMEOUT} min)"
 echo "  boot options: $APPEND"
 echo "  follow it: tail -f $W/installer.log"
 python3 -c '
@@ -183,19 +215,49 @@ with open(sys.argv[2], "ab", 0) as f:
         f.write(s.recv(65535).rstrip(b"\n") + b"\n")
 ' "$LOGPORT" "$W/installer.log" &
 LPID=$!
-trap 'kill $LPID 2>/dev/null || true' EXIT
+NIC=(-nic user,model=virtio-net-pci)
+[ "$NONET" = 1 ] && NIC=(-nic none)
 start=$(date +%s)
-rc=0
-timeout "${TIMEOUT}m" "${VM[@]}" "${EXTRA[@]}" -nic user,model=virtio-net-pci \
+"${VM[@]}" "${EXTRA[@]}" "${NIC[@]}" -monitor "unix:$W/monitor.sock,server,nowait" \
     -serial "file:$W/serial-install.log" -kernel "$KERNEL" -initrd "$INITRD" -append "$APPEND" \
-    2>"$W/qemu-install.err" || rc=$?
+    2>"$W/qemu-install.err" &
+IPID=$!
+trap 'kill $LPID $IPID 2>/dev/null || true' EXIT
+rc=0
+while kill -0 $IPID 2>/dev/null; do
+    if [ "$(date +%s)" -ge $((start + TIMEOUT * 60)) ]; then
+        # screenshot of the stuck installer (QEMU monitor screendump, PPM -> PNG with the stdlib)
+        python3 - "$W" <<'PY' || echo "(no screenshot: $W/monitor.sock not answering)"
+import socket, struct, sys, time, zlib, os
+w = sys.argv[1]
+s = socket.socket(socket.AF_UNIX); s.settimeout(10); s.connect(w + "/monitor.sock")
+time.sleep(0.5); s.recv(65536)
+s.sendall(("screendump %s/screen.ppm\n" % w).encode()); time.sleep(2)
+d = open(w + "/screen.ppm", "rb").read()
+_, size, _, px = d.split(b"\n", 3)
+x, y = map(int, size.split())
+raw = b"".join(b"\0" + px[r * x * 3:(r + 1) * x * 3] for r in range(y))
+c = lambda t, b: struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b) & 0xffffffff)
+open(w + "/screen.png", "wb").write(b"\x89PNG\r\n\x1a\n" + c(b"IHDR", struct.pack(">IIBBBBB", x, y, 8, 2, 0, 0, 0))
+                                   + c(b"IDAT", zlib.compress(raw)) + c(b"IEND", b""))
+os.remove(w + "/screen.ppm")
+PY
+        kill $IPID 2>/dev/null || true
+        rc=124
+        break
+    fi
+    sleep 5
+done
+[ "$rc" = 124 ] || wait $IPID || rc=$?
+wait $IPID 2>/dev/null || true
 mins=$(( ($(date +%s) - start + 59) / 60 ))
 if [ "$rc" != 0 ]; then
     if [ "$rc" = 124 ]; then echo "FAIL: install did not finish in ${TIMEOUT} min"
     else echo "FAIL: qemu exited with $rc"; cat "$W/qemu-install.err"; fi
+    [ -f "$W/screen.png" ] && echo "screenshot of the installer: $W/screen.png"
     # debconf protocol in the syslog: "<-- INPUT high localechooser/languagelist" then "<-- GO"
     q=$(grep -ao 'INPUT [a-z]* [^ ]*' "$W/installer.log" | tail -1 | awk '{print $3 " (priority " $2 ")"}')
-    echo "pending question: ${q:-none seen (no installer log: did the network come up?)}"
+    echo "pending question: ${q:-none seen (no installer log: no network, or it never came up)}"
     echo "---- last lines of the installer log ----"
     grep -av 'debconf (developer)' "$W/installer.log" | tail -12
     echo "work dir: $W"
@@ -209,7 +271,7 @@ echo "install ok: ended by itself after ~${mins} min"
 # 3. First boot of the installed disk: login prompt on the serial console, or SSH banner
 # -----------------------------------------------------------------------------
 PORT=$(( 20000 + RANDOM % 20000 ))
-"${VM[@]}" -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$PORT-:22" \
+"${VM[@]}" -monitor none -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$PORT-:22" \
     -serial "file:$W/serial-boot.log" 2>/dev/null &
 QPID=$!
 trap 'kill $QPID 2>/dev/null || true' EXIT

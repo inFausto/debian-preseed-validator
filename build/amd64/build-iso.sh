@@ -74,6 +74,18 @@ cp -R --preserve=mode "$REPO/rootfs/." "$OVL/"
 echo "2 ok: config + rootfs overlay"
 
 # -----------------------------------------------------------------------------
+# 2b. Boot loaders (+ dependencies) in the ISO pool: grub-installer installs them into the target,
+#     from the network or, offline, from the ISO. apt-get download, not a *.list.binary: grub-pc
+#     and grub-efi-amd64 conflict, and live-build resolves a binary list as one install.
+# -----------------------------------------------------------------------------
+BOOTLOADERS="grub-pc grub-efi-amd64 grub-efi-amd64-signed shim-signed efibootmgr mokutil os-prober"
+mkdir -p config/packages.binary
+( cd config/packages.binary && rm -f ./*.deb && apt-get update -qq && \
+  apt-get download -qq $(apt-cache depends --recurse --no-recommends --no-suggests --no-conflicts \
+      --no-breaks --no-replaces --no-enhances $BOOTLOADERS | grep '^[a-z0-9]' | sort -u) )
+echo "2b ok: $(ls config/packages.binary | wc -l) packages for offline boot loader installs"
+
+# -----------------------------------------------------------------------------
 # 3. Build
 # -----------------------------------------------------------------------------
 lb build
@@ -111,6 +123,10 @@ if [ -f "$PR" ]; then
     done
     echo "Packages d-i removes at the end of the install:"; tr '\n' ' ' < "$PR"; echo
 fi
+# boot loaders in the ISO's pool: an install without network cannot download them
+for p in grub-pc grub-efi-amd64-signed shim-signed; do
+    ls binary/pool/main/*/*/"${p}"_*.deb >/dev/null 2>&1 || { echo "ERROR 4: $p not in the ISO pool (offline installs)"; exit 1; }
+done
 echo "4 ok: listed packages present, no network conflict"
 
 mv -f live-image-amd64.hybrid.iso "$ISO"

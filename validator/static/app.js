@@ -162,7 +162,7 @@ function renderSummary() {
     ["Root", P.accounts.lock_root ? "no password" : P.accounts.root_password ? "password set" : "password not set"],
     ["Services", [P.services.ssh && (P.services.ssh_password_auth ? "SSH" : "SSH (keys only)"),
       P.services.auto_updates && "automatic updates", P.services.ansible && "Ansible-ready"].filter(Boolean).join(", ") || "none"],
-    ["Install", `${META.partitioning[P.install.partitioning] || P.install.partitioning} · then ${P.install.after_install}`],
+    ["Install", `${META.partitioning[P.install.partitioning] || P.install.partitioning}${P.install.lvm ? " (LVM)" : ""} · then ${P.install.after_install}`],
   ];
   $("#summary").replaceChildren(...items.map(([k, v]) => el("div", { class: "card" }, el("b", { text: k }), el("span", { text: v }))));
 

@@ -66,6 +66,12 @@ class Preseed(unittest.TestCase):
         self.assertRegex(ps, r"d-i passwd/user-password-crypted password \$6\$")
         self.assertNotIn("segreto123", ps)
 
+    def test_lvm(self):
+        self.assertIn("d-i partman-auto/method string regular", preseed(profile()))
+        ps = preseed(profile(install__lvm=True, install__partitioning="home"))
+        self.assertIn("d-i partman-auto/method string lvm", ps)
+        self.assertIn("choose_recipe select home", ps)
+
     def test_ssh_off_reboot(self):
         ps = preseed(profile(services__ssh=False, install__after_install="reboot"))
         self.assertIn("systemctl disable ssh ssh.socket", ps)

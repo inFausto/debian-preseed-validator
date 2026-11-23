@@ -74,7 +74,8 @@ def default_profile():
         "services": {"ssh": True, "ssh_password_auth": True, "ssh_keys": "", "auto_updates": False,
                      "ansible": False},
         "packages": {"extra": []},
-        "install": {"partitioning": "atomic", "after_install": "poweroff"},
+        # lvm: the same layout, as logical volumes (resizable later)
+        "install": {"partitioning": "atomic", "lvm": False, "after_install": "poweroff"},
     }
 
 
@@ -204,6 +205,8 @@ def gen_preseed(text, p):
     text = sub_once(text, r"^d-i netcfg/get_hostname string .*$", f"d-i netcfg/get_hostname string {s['hostname']}", W)
     text = sub_once(text, r"^d-i netcfg/get_domain string .*$", f"d-i netcfg/get_domain string {s['domain']}", W)
     text = sub_once(text, r"^d-i time/zone string .*$", f"d-i time/zone string {s['timezone']}", W)
+    if p["install"]["lvm"]:
+        text = sub_once(text, r"^d-i partman-auto/method string regular$", "d-i partman-auto/method string lvm", W)
     text = sub_once(text, r"^d-i partman-auto/choose_recipe select .*$",
                     f"d-i partman-auto/choose_recipe select {p['install']['partitioning']}", W)
     # passwords: hashes only, never the clear text

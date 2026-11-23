@@ -88,7 +88,8 @@
       </div>
       <h2>Installation</h2>
       <div class="grid">
-        <div class="field"><span>System disk partitioning</span><div id="partitioning" class="radios"></div></div>
+        <div class="field"><span>System disk partitioning</span><div id="partitioning" class="radios"></div>
+          <label class="check"><input type="checkbox" data-bind="install.lvm"><span>Use LVM<small>Same layout as logical volumes, resizable later.</small></span></label></div>
         <div class="field"><span>When installation ends</span><div class="radios">
           <label><input type="radio" name="after" data-bind="install.after_install" value="poweroff"> Power off (remove the USB stick)</label>
           <label><input type="radio" name="after" data-bind="install.after_install" value="reboot"> Reboot</label></div></div>

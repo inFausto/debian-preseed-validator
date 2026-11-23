@@ -1,9 +1,10 @@
 # Test matrix results
 
-Run 2026-11-23 on arci (KVM), Debian 13 trixie, `tools/test-matrix.sh` with `tests/matrix.tsv` and
-`--playbook tests/playbooks/example.yml` (run twice, the second with changed=0). Base ISO: Ansible-ready profile
-(user `tester`, key login); each case = generated preseed injected into the ISO's installer, ISO attached
-as a USB stick unless `--media cdrom`.
+Run 2026-11-23 by `tools/ci-matrix.sh` on arci, Debian 13 trixie installer
+`cf5f674acf58a239e6273527cf61aa863e31e5444b048ae6a9ba3dc69a15c4c1` (sha256 of its SHA256SUMS).
+Base ISO from `tests/base-profile.json` (Ansible-ready, user `tester`, key login); each case of
+`tests/matrix.tsv` = generated preseed injected into the ISO's installer, ISO attached as a USB stick
+unless `--media cdrom`, then `tests/playbooks/example.yml` run twice (the second with changed=0).
 
 | case | options | result | install | detail |
 |---|---|---|---|---|
@@ -18,3 +19,8 @@ as a USB stick unless `--media cdrom`.
 | en-us-reboot | — | PASS | ~3 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
 | de-uefi | --uefi | PASS | ~3 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
 | bios-cdrom | --media cdrom | PASS | ~3 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
+| lvm | — | PASS | ~3 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
+| lvm-multi-uefi | --uefi --disk-bus nvme | PASS | ~3 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
+| offline | --no-network | PASS | ~3 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
+| ssh-off | --serial-target --no-ansible | PASS | ~3 min | login prompt on the serial console |
+| offline-uefi | --no-network --uefi | PASS | ~3 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
