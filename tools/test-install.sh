@@ -223,20 +223,22 @@ with open(sys.argv[2], "ab", 0) as f:
 LPID=$!
 NIC=(-nic user,model=virtio-net-pci)
 [ "$NONET" = 1 ] && NIC=(-nic none)
+# unix socket paths max 108 bytes: a short dir, not the work dir (deep paths on CI runners)
+MON=$(mktemp -d /tmp/pv-mon.XXXXXX)
 start=$(date +%s)
-"${VM[@]}" "${EXTRA[@]}" "${NIC[@]}" -monitor "unix:$W/monitor.sock,server,nowait" \
+"${VM[@]}" "${EXTRA[@]}" "${NIC[@]}" -monitor "unix:$MON/sock,server,nowait" \
     -serial "file:$W/serial-install.log" -kernel "$KERNEL" -initrd "$INITRD" -append "$APPEND" \
     2>"$W/qemu-install.err" &
 IPID=$!
-trap 'kill $LPID $IPID 2>/dev/null || true' EXIT
+trap 'kill $LPID $IPID 2>/dev/null || true; rm -rf "$MON"' EXIT
 rc=0
 while kill -0 $IPID 2>/dev/null; do
     if [ "$(date +%s)" -ge $((start + TIMEOUT * 60)) ]; then
         # screenshot of the stuck installer (QEMU monitor screendump, PPM -> PNG with the stdlib)
-        python3 - "$W" <<'PY' || echo "(no screenshot: $W/monitor.sock not answering)"
+        python3 - "$W" "$MON/sock" <<'PY' || echo "(no screenshot: QEMU monitor not answering)"
 import socket, struct, sys, time, zlib, os
 w = sys.argv[1]
-s = socket.socket(socket.AF_UNIX); s.settimeout(10); s.connect(w + "/monitor.sock")
+s = socket.socket(socket.AF_UNIX); s.settimeout(10); s.connect(sys.argv[2])
 time.sleep(0.5); s.recv(65536)
 s.sendall(("screendump %s/screen.ppm\n" % w).encode()); time.sleep(2)
 d = open(w + "/screen.ppm", "rb").read()
@@ -270,6 +272,7 @@ if [ "$rc" != 0 ]; then
     exit 1
 fi
 kill $LPID 2>/dev/null || true
+rm -rf "$MON"
 trap - EXIT
 echo "install ok: ended by itself after ~${mins} min"
 
