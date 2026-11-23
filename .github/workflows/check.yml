@@ -9,5 +9,5 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Syntax, overlay dry run, Preseed Validator tests
+      - name: Syntax and generator tests
         run: make check

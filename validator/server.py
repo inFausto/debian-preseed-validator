@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preseed Validator web app: build a customised EgOS image from the browser.
+"""Preseed Validator web app: build an unattended Debian installer ISO from the browser.
 
     python3 validator/server.py [--port 8765] [--host 127.0.0.1]
     make builder
@@ -86,11 +86,11 @@ BUILD_SH = r"""set -e
 export DEBIAN_FRONTEND=noninteractive
 echo "== builder: installing live-build"
 apt-get update -qq
-apt-get install -y -qq live-build curl ca-certificates gnupg >/dev/null
+apt-get install -y -qq live-build >/dev/null
 mkdir -p /build && cd /build
 rc=0
-bash /src/build/amd64/EgOS4-amd64.sh || rc=$?
-cp egos-*-amd64.iso /out/ 2>/dev/null || true
+bash /src/build/amd64/build-iso.sh || rc=$?
+cp debian-preseed-*-amd64.iso /out/ 2>/dev/null || true
 chown {uid}:{gid} /out/*.iso 2>/dev/null || true
 echo "exit=$rc"
 exit $rc
@@ -101,8 +101,8 @@ LOCAL_SH = r"""set -e
 WORK={work}
 mkdir -p "$WORK" && cd "$WORK"
 rc=0
-bash {tree}/build/amd64/EgOS4-amd64.sh || rc=$?
-mv egos-*-amd64.iso {iso}/ 2>/dev/null || true
+bash {tree}/build/amd64/build-iso.sh || rc=$?
+mv debian-preseed-*-amd64.iso {iso}/ 2>/dev/null || true
 cd /
 # never rm -rf a chroot that still has /proc or /dev mounted in it
 if grep -q " $WORK/" /proc/mounts; then echo "mounts left under $WORK: work dir kept"; else rm -rf "$WORK"; fi
@@ -170,7 +170,7 @@ def list_jobs():
 
 def public_job(j):
     return {k: j.get(k) for k in ("id", "profile_name", "status", "created", "finished",
-                                   "isos", "check", "warnings", "apps")} | {"command": shell_command(j)}
+                                   "isos", "check", "warnings")} | {"command": shell_command(j)}
 
 
 def create_job(profile):
@@ -179,8 +179,7 @@ def create_job(profile):
     os.makedirs(d, mode=0o700)
     p = g.normalize(profile)
     job = {"id": jid, "dir": d, "profile_name": p["profile_name"], "status": "staging",
-           "created": time.strftime("%Y-%m-%d %H:%M:%S"), "finished": None,
-           "apps": [a["id"] for a, _ in g.selected_apps(p, g.load_catalog())]}
+           "created": time.strftime("%Y-%m-%d %H:%M:%S"), "finished": None}
     try:
         r = g.stage(profile, os.path.join(d, "tree"))
     except Exception:
@@ -265,22 +264,15 @@ def read_log(jid, offset):
 # HTTP
 # --------------------------------------------------------------------------
 def meta():
-    cat = g.load_catalog()
-    apps = []
-    for a in cat.values():
-        apps.append({k: a.get(k) for k in ("id", "name", "headline", "category", "description", "default_version",
-                                           "ports", "secrets", "options", "autosetup", "firstrun", "notes",
-                                           "pool_dirs", "home_dirs", "build_var", "recommended")} |
-                    {"compose": a["sections"]["compose"], "env": a["sections"]["env"]})
     try:
         tzs = sorted(t for t in zoneinfo.available_timezones() if "/" in t and not t.startswith(("Etc/", "SystemV/")))
     except Exception:
         tzs = []
     with open(os.path.join(g.REPO, "VERSION")) as f:
         version = f.read().strip()
-    return {"egos_version": version, "apps": apps, "locales": g.LOCALES, "keyboards": g.KEYBOARDS,
-            "partitioning": g.PARTITIONING, "timezones": ["UTC"] + tzs, "base_media": g.BASE_MEDIA,
-            "default_profile": g.default_profile(cat),
+    return {"version": version, "locales": g.LOCALES, "keyboards": g.KEYBOARDS,
+            "partitioning": g.PARTITIONING, "timezones": ["UTC"] + tzs,
+            "default_profile": g.default_profile(),
             "engine": {k: ENGINE[k] for k in ("engine", "root", "sudo", "privileged", "can_build")}}
 
 
@@ -409,7 +401,7 @@ class Handler(BaseHTTPRequestHandler):
     def send_tree(self, job):
         # streamed: no temp file shared by concurrent downloads. HTTP/1.0 without
         # Content-Length: the end of the body is the end of the connection
-        name = f"egos-{job['profile_name']}-{job['id']}"
+        name = f"debian-preseed-{job['profile_name']}-{job['id']}"
         tree = job_path(job["id"], "tree")
         if not os.path.isdir(tree):
             raise FileNotFoundError(tree)
@@ -442,7 +434,7 @@ def main():
     sys.stdout.reconfigure(line_buffering=True)
     ENGINE = detect_engine()
     e = ENGINE
-    print(f"Preseed Validator - EgOS repo {g.REPO}")
+    print(f"Preseed Validator - repo {g.REPO}")
     print(f"data: {OUT}")
     print(f"engine: {e['engine'] or 'none'}  root: {e['root']}  passwordless sudo: {e['sudo']}  "
           f"build from the browser: {'yes' if e['can_build'] else 'no (the page shows the command)'}")

@@ -16,10 +16,6 @@
 .env
 *.env
 !env.example
-setup-data.json
-immichset.json
-jelluser.json
-old_chat/
 *.pre[0-9]*
 
 # tooling

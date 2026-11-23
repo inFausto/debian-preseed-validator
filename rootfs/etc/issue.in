@@ -1,9 +1,0 @@
-EgOS @EGOS_VERSION@ - Debian GNU/Linux 13 \n \l
-
-  Setup / web access: http://debian.local    IP: \4
-
-  Home page:     http://debian.local:8000
-  Admin console: https://debian.local:9090  (Storage pool page)
-  Storage:       storage-add / storage-status / storage-drain
-  Extras:        egos-extras list
-

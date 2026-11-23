@@ -13,7 +13,7 @@ FROM docker.io/library/debian:trixie
 
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      python3 openssl make live-build curl ca-certificates gnupg \
+      python3 openssl make live-build \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/preseed-validator

@@ -46,7 +46,6 @@ function deepMerge(base, over) {
   return out;
 }
 const fresh = () => structuredClone(META.default_profile);
-const appMeta = id => META.apps.find(a => a.id === id);
 
 // ---------------------------------------------------------------- draft
 function saveDraft() {
@@ -86,15 +85,14 @@ function onBound(ev) {
   set(path, readInput(inp));
   if (path === "system.locale") {                       // the language drives the regional defaults
     const l = META.locales[P.system.locale];
-    if (l) { P.system.keyboard = l.keyboard; P.system.timezone = l.timezone; P.setup.wifi_country = l.country; }
+    if (l) { P.system.keyboard = l.keyboard; P.system.timezone = l.timezone; }
     syncInputs();
   }
-  if (/^apps\.[^.]+\.enabled$/.test(path)) renderApps();
   changed();
 }
 function changed() {
-  saveDraft(); refreshConditionals(); refreshDerived(); validateSoon();
-  if (step === 4) previewSoon();
+  saveDraft(); refreshConditionals(); validateSoon();
+  if (step === 3) previewSoon();
 }
 function refreshConditionals() {
   $$("[data-if]").forEach(e => {
@@ -103,13 +101,6 @@ function refreshConditionals() {
     e.hidden = val === undefined ? !v : String(v) !== val;
   });
 }
-function refreshDerived() {
-  $$("[data-show=host]").forEach(e => e.textContent = `${P.system.hostname}.local`);
-  $$("[data-show=setup]").forEach(e => e.textContent = `${P.setup.mdns_name}.local`);
-  const n = Object.values(P.apps).filter(a => a.enabled).length + P.custom_apps.filter(c => c.enabled).length;
-  $("#apps-count").textContent = `${n} apps selected`;
-}
-
 // ---------------------------------------------------------------- static selects
 function fillSelects() {
   $("#locale").replaceChildren(...Object.entries(META.locales).map(([k, l]) => el("option", { value: k, text: `${l.label} (${k})` })));
@@ -117,104 +108,26 @@ function fillSelects() {
   $("#tzlist").replaceChildren(...META.timezones.map(t => el("option", { value: t })));
   $("#partitioning").replaceChildren(...Object.entries(META.partitioning).map(([k, l]) =>
     el("label", {}, el("input", { type: "radio", name: "part", "data-bind": "install.partitioning", value: k }), ` ${l}`)));
-  $("#egos-version").textContent = `EgOS ${META.egos_version}`;
-}
-
-// ---------------------------------------------------------------- apps
-function renderApps() {
-  const q = ($("#apps-filter").value || "").toLowerCase();
-  const box = $("#apps"); const open = new Set($$("details[open]", box).map(d => d.dataset.app));
-  box.replaceChildren();
-  const cats = [...new Set(META.apps.map(a => a.category))];
-  for (const cat of cats) {
-    const apps = META.apps.filter(a => a.category === cat &&
-      (!q || (a.name + a.description).toLowerCase().includes(q)));
-    if (!apps.length) continue;
-    box.append(el("div", { class: "cat", text: cat }), el("div", { class: "app-grid" }, apps.map(a => appCard(a, open.has(a.id)))));
-  }
-  syncInputs(box); markErrors();
-}
-function appCard(a, open) {
-  const cfg = P.apps[a.id]; const base = `apps.${a.id}`;
-  const tags = [];
-  if (a.recommended) tags.push(el("span", { class: "tag rec", text: "recommended" }));
-  for (const [k, p] of Object.entries(a.ports)) tags.push(el("span", { class: "tag mono", text: `${cfg.ports[k] ?? p.default}/${p.proto}` }));
-  if (a.autosetup) tags.push(el("span", { class: "tag auto", text: "automatic setup" }));
-  if (a.build_var) tags.push(el("span", { class: "tag", text: "EgOS stock" }));
-  const det = el("details", { "data-app": a.id, open },
-    el("summary", { text: "Settings" }),
-    el("div", { class: "grid" },
-      el("label", { class: "field" }, el("span", { text: "Version (tag)" }),
-        el("input", { "data-bind": `${base}.version`, spellcheck: "false" })),
-      Object.entries(a.ports).map(([k, p]) => el("label", { class: "field" }, el("span", { text: `Port ${p.label}` }),
-        el("input", { type: "number", min: 1, max: 65535, "data-bind": `${base}.ports.${k}`, disabled: p.fixed }))),
-      Object.entries(a.secrets).map(([k, label]) => el("label", { class: "field" }, el("span", { text: label }),
-        el("input", { "data-bind": `${base}.secrets.${k}`, placeholder: "random (generated on the machine)", spellcheck: "false" }))),
-      Object.entries(a.options).map(([k, o]) => el("label", { class: "field" }, el("span", { text: o.label }),
-        o.choices ? el("select", { "data-bind": `${base}.options.${k}` }, o.choices.map(c => el("option", { value: c, text: c })))
-                  : el("input", { "data-bind": `${base}.options.${k}` })))),
-    a.autosetup && el("p", { class: "hint", text: "Automatic: " + a.autosetup }),
-    a.firstrun && el("p", { class: "hint", text: "First visit: " + a.firstrun }),
-    a.notes && el("p", { class: "hint", text: "Note: " + a.notes }),
-    (a.pool_dirs.length || a.home_dirs.length) && el("p", { class: "hint mono",
-      text: [...a.pool_dirs.map(d => `pool/${d}`), ...a.home_dirs.map(d => `~/${d}`)].join("  ") }),
-    el("details", {}, el("summary", { text: "Compose and .env" }), el("pre", { text: a.compose + "\n" + a.env })));
-  return el("div", { class: `card app${cfg.enabled ? " on" : ""}`, "data-app-card": a.id },
-    el("label", { class: "app-head" },
-      el("input", { type: "checkbox", "data-bind": `${base}.enabled` }),
-      el("div", {}, el("b", { text: a.name }), el("p", { text: a.description }), el("div", { class: "tags" }, tags))),
-    det);
-}
-
-function renderCustoms() {
-  const box = $("#customs"); box.replaceChildren();
-  P.custom_apps.forEach((c, i) => {
-    const node = $("#tpl-custom").content.firstElementChild.cloneNode(true);
-    node.dataset.customIdx = i;
-    $$("[data-c]", node).forEach(inp => {
-      const k = inp.dataset.c;
-      if (inp.type === "checkbox") inp.checked = c[k] !== false;
-      else inp.value = Array.isArray(c[k]) ? c[k].join(" ") : (c[k] || "");
-      const upd = () => {
-        c[k] = inp.type === "checkbox" ? inp.checked : (k.endsWith("_dirs") ? inp.value.split(/[\s,]+/).filter(Boolean) : inp.value);
-        changed();
-      };
-      inp.addEventListener("input", upd); inp.addEventListener("change", upd);
-    });
-    $("[data-c-remove]", node).addEventListener("click", () => { P.custom_apps.splice(i, 1); renderCustoms(); changed(); });
-    box.append(node);
-  });
+  $("#version").textContent = `v${META.version}`;
 }
 
 // ---------------------------------------------------------------- validation
-const STEP_OF = f => /^(arch|profile_name|system)/.test(f) ? 0 : /^(accounts|setup)/.test(f) ? 1
-  : /^(apps|custom)/.test(f) ? 2 : /^(services|packages|install)/.test(f) ? 3 : 4;
+const STEP_OF = f => /^(profile_name|system)/.test(f) ? 0 : /^accounts/.test(f) ? 1
+  : /^(services|packages|install)/.test(f) ? 2 : 3;
 const validateSoon = debounce(async () => {
   try { V = await api("/api/validate", { profile: P }); } catch (e) { V = { errors: [{ field: "", msg: e.message }], warnings: [] }; }
-  markErrors(); if (step === 4) renderSummary();
+  markErrors(); if (step === 3) renderSummary();
 }, 250);
 
 function markErrors() {
   $$(".invalid").forEach(e => e.classList.remove("invalid"));
   $$(".err-msg").forEach(e => e.remove());
-  const counts = [0, 0, 0, 0, 0];
+  const counts = [0, 0, 0, 0];
   for (const e of V.errors) {
     counts[STEP_OF(e.field)]++;
-    let target = $(`[data-bind="${CSS.escape(e.field)}"]`);
-    if (e.field.startsWith("apps.")) {
-      const card = $(`[data-app-card="${CSS.escape(e.field.split(".")[1])}"]`);
-      card && card.classList.add("invalid");
-      if (target && card) { const d = target.closest("details"); d && (d.open = true); }
-      if (!target && card) target = $(".app-head", card);
-    }
-    if (e.field.startsWith("custom.")) {
-      const id = e.field.split(".")[1];
-      const i = P.custom_apps.findIndex(c => c.id === id || (!c.id && id === "?"));
-      const card = $(`[data-custom-idx="${i}"]`);
-      if (card) { card.classList.add("invalid"); target = $("[data-c=compose]", card); }
-    }
+    const target = $(`[data-bind="${CSS.escape(e.field)}"]`);
     if (!target) continue;
-    const field = target.closest(".field, .check, .app-head") || target;
+    const field = target.closest(".field, .check") || target;
     field.classList.add("invalid");
     if (!$(".err-msg", field)) field.append(el("small", { class: "err-msg", text: e.msg }));
   }
@@ -228,43 +141,30 @@ function markErrors() {
 
 // ---------------------------------------------------------------- steps
 function go(n) {
-  step = Math.max(0, Math.min(4, n));
+  step = Math.max(0, Math.min(3, n));
   $$("section.step").forEach(s => s.hidden = Number(s.dataset.step) !== step);
   $$("#steps button").forEach(b => b.classList.toggle("on", Number(b.dataset.step) === step));
   $("#prev").style.visibility = step ? "visible" : "hidden";
-  $("#next").style.visibility = step < 4 ? "visible" : "hidden";
-  if (step === 4) { renderSummary(); previewSoon(); loadJobs(); }
+  $("#next").style.visibility = step < 3 ? "visible" : "hidden";
+  if (step === 3) { renderSummary(); previewSoon(); loadJobs(); }
   window.scrollTo({ top: 0 });
   try { localStorage.setItem("preseed-validator.step", step); } catch (e) { /* ignore */ }
 }
 
 // ---------------------------------------------------------------- summary
-function appUrl(a, cfg) {
-  if (!a.ports.web) return null;
-  const scheme = a.id === "portainer" ? "https" : "http";
-  return `${scheme}://${P.system.hostname}.local:${cfg.ports.web ?? a.ports.web.default}`;
-}
 function renderSummary() {
   const l = META.locales[P.system.locale] || {};
-  const sel = META.apps.filter(a => P.apps[a.id].enabled);
-  const customs = P.custom_apps.filter(c => c.enabled);
   const items = [
     ["Language", `${l.label || P.system.locale} · keyboard ${P.system.keyboard}`],
     ["Time zone", P.system.timezone],
     ["Hostname", `${P.system.hostname}.${P.system.domain}`],
-    ["User", P.accounts.user_mode === "preset" ? `${P.accounts.user} (preset)` : "chosen at first boot"],
-    ["Root", !P.accounts.root_password ? "password not set" : P.accounts.lock_root ? "locked after installation" : "password set"],
-    ["Apps", [...sel.map(a => a.name), ...customs.map(c => c.name || c.id)].join(", ") || "none"],
-    ["Services", [P.services.ssh && "SSH", P.services.cockpit && "Cockpit", P.services.samba && "Samba",
+    ["User", P.accounts.user ? `${P.accounts.user}${P.accounts.lock_root ? " (sudo)" : ""}` : "none"],
+    ["Root", P.accounts.lock_root ? "no password" : P.accounts.root_password ? "password set" : "password not set"],
+    ["Services", [P.services.ssh && (P.services.ssh_password_auth ? "SSH" : "SSH (keys only)"),
       P.services.auto_updates && "automatic updates"].filter(Boolean).join(", ") || "none"],
+    ["Install", `${META.partitioning[P.install.partitioning] || P.install.partitioning} · then ${P.install.after_install}`],
   ];
   $("#summary").replaceChildren(...items.map(([k, v]) => el("div", { class: "card" }, el("b", { text: k }), el("span", { text: v }))));
-
-  const rows = sel.map(a => [a.name, appUrl(a, P.apps[a.id])]).filter(r => r[1]);
-  if (P.services.cockpit) rows.push(["Cockpit", `https://${P.system.hostname}.local:9090`]);
-  if (P.services.samba) rows.push(["Shared folder", `\\\\${P.system.hostname}\\media  ·  smb://${P.system.hostname}.local/media`]);
-  if (P.accounts.user_mode === "firstboot") rows.unshift(["Setup (1st boot)", `Wi-Fi “${P.setup.ssid}” or http://${P.setup.mdns_name}.local`]);
-  $("#urls").replaceChildren(...rows.map(([k, v]) => el("tr", {}, el("td", { text: k }), el("td", { class: "mono", text: v }))));
 
   const box = $("#problems"); box.replaceChildren();
   if (V.errors.length) box.append(el("div", { class: "note err" }, el("b", { text: "To fix before building" }),
@@ -283,19 +183,19 @@ function renderSummary() {
 const previewSoon = debounce(async () => {
   try { previewFiles = (await api("/api/preview", { profile: P })).files; }
   catch (e) { previewFiles = []; $("#file-content").textContent = "Preview not available: " + e.message; }
-  const order = { changed: 0, new: 1, deleted: 2, same: 3 };
+  const order = { changed: 0, new: 1, same: 2 };
   previewFiles.sort((a, b) => order[a.status] - order[b.status] || a.path.localeCompare(b.path));
   if (!previewFiles.find(f => f.path === fileSel)) fileSel = (previewFiles.find(f => f.status !== "same") || previewFiles[0] || {}).path;
   renderFiles();
 }, 300);
-const STATUS_LABEL = { changed: "changed", new: "new", deleted: "removed", same: "unchanged" };
+const STATUS_LABEL = { changed: "changed", new: "new", same: "unchanged" };
 function renderFiles() {
   $("#file-list").replaceChildren(...previewFiles.map(f => el("li", { class: f.path === fileSel ? "on" : "",
     onclick: () => { fileSel = f.path; renderFiles(); } }, el("span", { text: f.path }), el("em", { class: f.status, text: STATUS_LABEL[f.status] }))));
   const f = previewFiles.find(x => x.path === fileSel);
   const pre = $("#file-content"); pre.replaceChildren();
   if (!f) return;
-  if (fileView === "content") { pre.textContent = f.content ?? "(file removed from the image)"; return; }
+  if (fileView === "content") { pre.textContent = f.content; return; }
   if (!f.diff) { pre.textContent = "No difference from the repo."; return; }
   for (const line of f.diff.split("\n")) {
     const cls = line.startsWith("@@") ? "d-hunk" : line.startsWith("+") ? "d-add" : line.startsWith("-") ? "d-del" : null;
@@ -369,7 +269,7 @@ async function loadJobs() {
   if (!jobs.length) { box.replaceChildren(el("p", { class: "hint", text: "No builds yet." })); return; }
   box.replaceChildren(...jobs.map(j => el("div", { class: "jrow" },
     el("span", { class: `pill ${j.status}`, text: STATE_LABEL[j.status] || j.status }),
-    el("b", { text: j.profile_name }), el("span", { class: "mono", text: `${j.created} · ${(j.apps || []).join(", ")}` }),
+    el("b", { text: j.profile_name }), el("span", { class: "mono", text: j.created }),
     el("a", { href: "#", onclick: ev => { ev.preventDefault(); job = j; renderJob(); $("#job").scrollIntoView({ behavior: "smooth" }); } }, "open"),
     j.isos.map(i => el("a", { href: `/api/jobs/${j.id}/iso/${encodeURIComponent(i)}` }, i)),
     j.status !== "building" && el("a", { href: "#", class: "danger", onclick: async ev => {
@@ -389,17 +289,17 @@ function exportProfile() {
 }
 $("#import").addEventListener("change", async ev => {
   const f = ev.target.files[0]; if (!f) return;
-  try { P = deepMerge(fresh(), JSON.parse(await f.text())); P.custom_apps ||= []; rerender(); }
+  try { P = deepMerge(fresh(), JSON.parse(await f.text())); rerender(); }
   catch (e) { alert("Invalid profile: " + e.message); }
   ev.target.value = "";
 });
 $("#export").addEventListener("click", exportProfile);
-$("#reset").addEventListener("click", () => { if (confirm("Go back to the base EgOS profile?")) { P = fresh(); rerender(); } });
+$("#reset").addEventListener("click", () => { if (confirm("Go back to the default profile?")) { P = fresh(); rerender(); } });
 
 // ---------------------------------------------------------------- misc wiring
 document.addEventListener("click", ev => {
   const gen = ev.target.closest("[data-gen]");
-  if (gen) { set(gen.dataset.gen, randomPw(gen.dataset.gen.startsWith("setup") ? 12 : 16)); syncInputs(); changed();
+  if (gen) { set(gen.dataset.gen, randomPw(16)); syncInputs(); changed();
     const inp = $(`[data-bind="${gen.dataset.gen}"]`); if (inp && inp.type === "password") inp.type = "text"; }
   const tg = ev.target.closest("[data-toggle-pw]");
   if (tg) { const inp = $("input", tg.parentElement); inp.type = inp.type === "password" ? "text" : "password"; tg.textContent = inp.type === "password" ? "Show" : "Hide"; }
@@ -407,20 +307,14 @@ document.addEventListener("click", ev => {
 $$("#steps button").forEach(b => b.addEventListener("click", () => go(Number(b.dataset.step))));
 $("#prev").addEventListener("click", () => go(step - 1));
 $("#next").addEventListener("click", () => go(step + 1));
-$("#apps-filter").addEventListener("input", renderApps);
-$("#add-custom").addEventListener("click", () => {
-  P.custom_apps.push({ id: "", name: "", enabled: true, compose: "", env: "", pool_dirs: [], home_dirs: [] });
-  renderCustoms(); changed();
-});
 $("#stage").addEventListener("click", stage);
 
-function rerender() { syncInputs(); renderApps(); renderCustoms(); changed(); if (step === 4) renderSummary(); }
+function rerender() { syncInputs(); changed(); if (step === 3) renderSummary(); }
 
 (async function init() {
   try { META = await api("/api/meta"); }
   catch (e) { document.body.replaceChildren(el("p", { class: "note err", text: "Preseed Validator server not reachable: " + e.message })); return; }
   P = loadDraft() || fresh();
-  P.custom_apps ||= [];
   fillSelects(); rerender();
   let s = 0; try { s = Number(localStorage.getItem("preseed-validator.step") || 0); } catch (e) { /* ignore */ }
   const h = location.hash.match(/step=(\d)/);

@@ -7,14 +7,15 @@ Planned interfaces: a CLI (`profile.json` in, preseed + ISO out) and a thin MCP 
 
 ## Status
 
-Early. The code is an import of an existing image builder and still carries its home-server stack
-(`stack/`, `extras/`, `rootfs/`, app catalog), which will be removed. What stays:
+Early. A web app and generator turn a profile into a preseed and build an unattended installer ISO;
+the VM validation is not written yet.
 
 | Part | Where |
 |---|---|
 | Profile validation | `validator/generator.py` (`validate`) |
 | Preseed generation | `validator/generator.py` (`gen_preseed`) |
-| ISO build (live-build in a throwaway `debian:trixie` container) | `validator/server.py`, `build/` |
+| ISO build (live-build in a throwaway `debian:trixie` container) | `validator/server.py`, `build/amd64/build-iso.sh` |
+| Files added to the installed system | `rootfs/` (networkd DHCP, per-machine SSH host keys) |
 | Tests | `validator/test_generator.py` |
 
 ## Roadmap
@@ -30,7 +31,7 @@ Early. The code is an import of an existing image builder and still carries its 
 
 ```sh
 sudo python3 validator/server.py   # -> http://localhost:8765
-make check                         # syntax, overlay dry run, tests
+make check                         # syntax, tests
 ```
 
 ## License

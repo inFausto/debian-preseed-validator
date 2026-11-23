@@ -1,0 +1,8 @@
+systemd-resolved
+systemd-timesyncd
+sudo
+openssh-server
+curl
+ca-certificates
+nano
+less
