@@ -8,7 +8,7 @@ Planned interfaces: a CLI (`profile.json` in, preseed + ISO out) and a thin MCP 
 ## Status
 
 Early. A web app and generator turn a profile into a preseed and build an unattended installer ISO;
-the VM validation is not written yet.
+a VM harness proves any preseed with a real install. The test matrix is not written yet.
 
 | Part | Where |
 |---|---|
@@ -20,12 +20,25 @@ the VM validation is not written yet.
 
 ## Roadmap
 
-1. VM test harness: QEMU/KVM + netboot initrd with the preseed injected, `DEBCONF_DEBUG=5` on a serial
-   console, pass = install powers off and the installed system boots; fail = timeout + the unanswered question.
+1. ~~VM test harness~~: `tools/test-install.sh` (any preseed via netboot, or a built ISO). `--iso` not yet
+   tried on a real ISO; UEFI (OVMF) still to add.
 2. Test matrix: disks (one/two, plain/LVM/crypto), BIOS/UEFI, disk types, locales, network/no network.
 3. Generate only tested combinations.
 4. Scheduled re-runs on every Debian point release.
 5. CLI, then MCP server.
+
+## Testing a preseed in a VM
+
+Any `preseed.cfg` (netboot installer, the file injected into its initrd) or an ISO built here:
+
+```sh
+tools/test-install.sh --preseed path/to/preseed.cfg   # Debian trixie netboot, --dist to change
+tools/test-install.sh --iso out/amd64/debian-preseed-0.1.0-amd64.iso
+```
+
+PASS means the install finished by itself and the installed disk booted to a login prompt (serial console)
+or an SSH banner. On a timeout the end of the serial log shows the question the installer stopped on.
+Needs QEMU (KVM recommended), curl, cpio, gzip, and bsdtar for `--iso`. Logs go to `out/test/<timestamp>/`.
 
 ## Running the current web app
 
