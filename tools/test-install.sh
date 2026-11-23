@@ -124,8 +124,14 @@ if [ -z "$ISO" ]; then
     done
     [ -n "$KEYRING" ] || { echo "ERROR: Debian archive keyring missing (package debian-archive-keyring)"; exit 3; }
     curl -fsSL "https://deb.debian.org/debian/dists/$DIST/InRelease" -o "$C/InRelease"
-    gpgv --keyring "$KEYRING" --output "$C/Release" "$C/InRelease" 2> "$C/gpgv.log" \
-        || { echo "ERROR: InRelease signature check failed:"; cat "$C/gpgv.log"; exit 3; }
+    # like apt: at least one good signature by a trusted key and no bad one. InRelease is signed by
+    # several archive keys; an older keyring may lack the newest, and then gpgv alone exits non-zero
+    rm -f "$C/Release"
+    gpgv --status-fd 3 --keyring "$KEYRING" --output "$C/Release" "$C/InRelease" 3> "$C/gpgv.status" 2> "$C/gpgv.log" || true
+    if ! grep -q '^\[GNUPG:\] GOODSIG ' "$C/gpgv.status" || grep -q '^\[GNUPG:\] BADSIG ' "$C/gpgv.status" \
+        || [ ! -s "$C/Release" ]; then
+        echo "ERROR: InRelease signature check failed:"; cat "$C/gpgv.log"; exit 3
+    fi
     rsum=$(awk '/^SHA256:/ {f = 1; next} /^[^ ]/ {f = 0}
                 f && $3 == "main/installer-amd64/current/images/SHA256SUMS" {print $1}' "$C/Release")
     [ -n "$rsum" ] || { echo "ERROR: installer SHA256SUMS not listed in the $DIST Release file"; exit 3; }
