@@ -20,8 +20,8 @@ a VM harness proves any preseed with a real install. The test matrix is not writ
 
 ## Roadmap
 
-1. ~~VM test harness~~: `tools/test-install.sh` (any preseed via netboot, or a built ISO). `--iso` not yet
-   tried on a real ISO; UEFI (OVMF) still to add.
+1. ~~VM test harness~~: `tools/test-install.sh` (any preseed via netboot, or a built ISO). Both modes
+   pass on trixie with KVM; UEFI (OVMF) still to add.
 2. Test matrix: disks (one/two, plain/LVM/crypto), BIOS/UEFI, disk types, locales, network/no network.
 3. Generate only tested combinations.
 4. Scheduled re-runs on every Debian point release.
@@ -36,9 +36,14 @@ tools/test-install.sh --preseed path/to/preseed.cfg   # Debian trixie netboot, -
 tools/test-install.sh --iso out/amd64/debian-preseed-0.1.0-amd64.iso
 ```
 
-PASS means the install finished by itself and the installed disk booted to a login prompt (serial console)
-or an SSH banner. On a timeout the end of the serial log shows the question the installer stopped on.
-Needs QEMU (KVM recommended), curl, cpio, gzip, and bsdtar for `--iso`. Logs go to `out/test/<timestamp>/`.
+The installer boots exactly as from a USB stick: same boot options, normal screen console. No serial
+console and no `priority=critical`, because both change which questions get asked (on a serial console
+d-i only offers English). Only logging is added: the installer's syslog, with every debconf question,
+is sent to the harness. Extra boot options are opt-in with `--boot-args`.
+
+PASS means the install finished by itself and the installed disk answered with an SSH banner (or a
+serial login prompt). On a timeout it prints the pending debconf question and the end of the installer log.
+Needs QEMU (KVM recommended), curl, cpio, gzip, python3, and bsdtar for `--iso`. Logs go to `out/test/`.
 
 ## Running the current web app
 

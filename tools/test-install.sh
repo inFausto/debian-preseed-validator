@@ -10,12 +10,17 @@
 #   --dist NAME        netboot release (default trixie)
 #   --timeout MIN      install timeout (default 40; x4 without KVM)
 #   --disk GB          virtual disk size (default 20)
+#   --boot-args "..."  extra installer boot options (e.g. "auto=true priority=critical")
 #   --keep             keep the disk image after a pass
 #
-# PASS = the install ends by itself (power off or reboot) AND the installed disk boots to a
-#        login prompt on the serial console or answers with an SSH banner.
-# FAIL = timeout/crash: the end of the serial log shows the question the installer stopped on
-#        (text frontend over the serial console).
+# The installer boots exactly as from a USB stick (same boot options, normal screen console):
+# a serial console or a lower debconf priority would change which questions are asked
+# (on a serial console d-i only offers English). Only logging is added: the installer's
+# syslog is sent to the harness (log_host/log_port), with every debconf question (DEBCONF_DEBUG=5).
+#
+# PASS = the install ends by itself (power off or reboot) AND the installed disk answers with
+#        an SSH banner (or a login prompt, if the installed system has a serial console).
+# FAIL = timeout/crash: the pending debconf question and the end of the installer log.
 # Exit: 0 pass, 1 install failed, 2 installed system did not boot, 3 usage/missing tools.
 # Work dir: out/test/<timestamp>/ (serial logs, disk), printed at the end.
 # Needs: qemu-system-x86_64 qemu-img curl cpio gzip sha256sum (bsdtar for --iso); /dev/kvm recommended.
@@ -23,7 +28,7 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 
-PRESEED= ISO= DIST=trixie TIMEOUT=40 DISK=20 KEEP=0
+PRESEED= ISO= DIST=trixie TIMEOUT=40 DISK=20 KEEP=0 USER_ARGS=
 while [ $# -gt 0 ]; do
     case "$1" in
         --preseed) PRESEED=$(realpath "$2"); shift ;;
@@ -31,6 +36,7 @@ while [ $# -gt 0 ]; do
         --dist) DIST=$2; shift ;;
         --timeout) TIMEOUT=$2; shift ;;
         --disk) DISK=$2; shift ;;
+        --boot-args) USER_ARGS=$2; shift ;;
         --keep) KEEP=1 ;;
         *) sed -n '2,/^# ====/p' "$0" | sed 's/^# \{0,1\}//'; exit 3 ;;
     esac
@@ -45,16 +51,16 @@ need="qemu-system-x86_64 qemu-img curl cpio gzip sha256sum"
 [ -n "$ISO" ] && need="$need bsdtar"
 for c in $need; do command -v "$c" >/dev/null || { echo "ERROR: $c missing"; exit 3; }; done
 
-W="$REPO/out/test/$(date +%Y%m%d-%H%M%S)"
+W="$REPO/out/test/$(date +%Y%m%d-%H%M%S)-$$"
 mkdir -p "$W"
 ACCEL=(-accel kvm -cpu host)
 if [ ! -w /dev/kvm ]; then
     echo "warning: no /dev/kvm: software emulation, very slow (timeout x4)"
     ACCEL=(-accel tcg); TIMEOUT=$((TIMEOUT * 4))
 fi
-# text frontend on the serial console: every question is plain text in serial-install.log
-CONSOLE="console=ttyS0,115200n8"
-BOOT_ARGS="auto=true priority=critical DEBIAN_FRONTEND=text $CONSOLE"
+# installer syslog -> UDP on the host (10.0.2.2 = host loopback under QEMU user networking)
+LOGPORT=$(( 20000 + RANDOM % 20000 ))
+LOG_ARGS="log_host=10.0.2.2 log_port=$LOGPORT DEBCONF_DEBUG=5"
 
 # -----------------------------------------------------------------------------
 # 1. Installer kernel + initrd (+ kernel command line)
@@ -88,17 +94,20 @@ if [ -n "$PRESEED" ]; then
     mkdir -p "$W/inject" && cp "$PRESEED" "$W/inject/preseed.cfg"
     (cd "$W/inject" && echo preseed.cfg | cpio -H newc -o --quiet | gzip) >> "$W/initrd.gz"
     INITRD="$W/initrd.gz"
-    APPEND="$BOOT_ARGS --- $CONSOLE"
+    APPEND="vga=788 $USER_ARGS $LOG_ARGS --- quiet"     # Debian netboot's default entry + logging
 else
     # live-build ISO: installer in install/, boot entry "installstart" in isolinux/install.cfg
     mkdir -p "$W/iso"
     bsdtar -xf "$ISO" -C "$W/iso" install/vmlinuz install/initrd.gz isolinux/install.cfg \
         || { echo "ERROR: install/vmlinuz, install/initrd.gz or isolinux/install.cfg not in the ISO"; exit 3; }
     KERNEL="$W/iso/install/vmlinuz" INITRD="$W/iso/install/initrd.gz"
-    # reuse the ISO's own boot options (what a USB boot would get), minus the graphic ones
+    # the ISO's own default boot options (what a USB boot gets); logging goes before "---"
     orig=$(awk '/^label installstart/{f=1} f && $1=="append"{$1=""; print; exit}' "$W/iso/isolinux/install.cfg")
-    orig=$(echo "$orig" | sed -E 's/(^| )(initrd=[^ ]*|vga=[^ ]*|quiet)( |$)/ /g; s/ --- .*//')
-    APPEND="$orig $BOOT_ARGS --- $CONSOLE"
+    [ -n "$orig" ] || { echo "ERROR: no append line for label installstart in isolinux/install.cfg"; exit 3; }
+    case "$orig" in
+        *" --- "*) APPEND="${orig%% --- *} $USER_ARGS $LOG_ARGS --- ${orig#* --- }" ;;
+        *) APPEND="$orig $USER_ARGS $LOG_ARGS" ;;
+    esac
     EXTRA=(-cdrom "$ISO")
 fi
 
@@ -109,7 +118,18 @@ qemu-img create -q -f qcow2 "$W/disk.qcow2" "${DISK}G"
 VM=(qemu-system-x86_64 "${ACCEL[@]}" -m 2048 -smp 2 -display none -monitor none -no-reboot
     -drive "file=$W/disk.qcow2,if=virtio,format=qcow2")
 echo "install: $( [ -n "$PRESEED" ] && echo "netboot $DIST + $PRESEED" || echo "$ISO" ) (timeout ${TIMEOUT} min)"
-echo "  follow it: tail -f $W/serial-install.log"
+echo "  boot options: $APPEND"
+echo "  follow it: tail -f $W/installer.log"
+python3 -c '
+import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind(("127.0.0.1", int(sys.argv[1])))
+with open(sys.argv[2], "ab", 0) as f:
+    while True:
+        f.write(s.recv(65535).rstrip(b"\n") + b"\n")
+' "$LOGPORT" "$W/installer.log" &
+LPID=$!
+trap 'kill $LPID 2>/dev/null || true' EXIT
 start=$(date +%s)
 rc=0
 timeout "${TIMEOUT}m" "${VM[@]}" "${EXTRA[@]}" -nic user,model=virtio-net-pci \
@@ -119,13 +139,16 @@ mins=$(( ($(date +%s) - start + 59) / 60 ))
 if [ "$rc" != 0 ]; then
     if [ "$rc" = 124 ]; then echo "FAIL: install did not finish in ${TIMEOUT} min"
     else echo "FAIL: qemu exited with $rc"; cat "$W/qemu-install.err"; fi
-    echo "---- last lines of the serial console (the pending question is usually here) ----"
-    # drop escape codes and d-i's screen status bar "[ 0 start (1*installer) ... ][ Nov 23 11:45 ]"
-    tr -d '\r' < "$W/serial-install.log" | sed -E 's/\x1b\[[0-9;?]*[A-Za-z]//g;
-        s/\[[^][]*\]\[ [A-Z][a-z]{2} +[0-9]+ [0-9:]+ \]//g' | grep -v '^[[:space:]]*$' | tail -15
+    # debconf protocol in the syslog: "<-- INPUT high localechooser/languagelist" then "<-- GO"
+    q=$(grep -ao 'INPUT [a-z]* [^ ]*' "$W/installer.log" | tail -1 | awk '{print $3 " (priority " $2 ")"}')
+    echo "pending question: ${q:-none seen (no installer log: did the network come up?)}"
+    echo "---- last lines of the installer log ----"
+    grep -av 'debconf (developer)' "$W/installer.log" | tail -12
     echo "work dir: $W"
     exit 1
 fi
+kill $LPID 2>/dev/null || true
+trap - EXIT
 echo "install ok: ended by itself after ~${mins} min"
 
 # -----------------------------------------------------------------------------
@@ -148,7 +171,7 @@ kill $QPID 2>/dev/null || true
 wait $QPID 2>/dev/null || true
 trap - EXIT
 if [ -z "$how" ]; then
-    echo "FAIL: the installed system did not reach a login prompt or SSH in ~5 min"
+    echo "FAIL: no SSH banner (or serial login prompt) in ~5 min: did the system boot, is openssh-server installed?"
     echo "---- last lines of the boot serial console ----"
     tr -d '\r' < "$W/serial-boot.log" | grep -av '^[[:space:]]*$' | tail -15
     echo "work dir: $W"
