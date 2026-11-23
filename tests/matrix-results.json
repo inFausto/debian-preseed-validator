@@ -1,0 +1,1827 @@
+{
+ "date": "2026-11-23",
+ "installer": "cf5f674acf58a239e6273527cf61aa863e31e5444b048ae6a9ba3dc69a15c4c1",
+ "runner": "arci",
+ "cases": [
+  {
+   "name": "bios",
+   "options": "",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "uefi",
+   "options": "--uefi",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "sata",
+   "options": "--disk-bus sata",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "nvme-uefi",
+   "options": "--uefi --disk-bus nvme",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "part-home",
+   "options": "",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "home",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "part-multi-uefi",
+   "options": "--uefi",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "multi",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "two-disks",
+   "options": "--disks 2",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "lock-root",
+   "options": "",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "",
+     "lock_root": true,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "en-us-reboot",
+   "options": "",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "en_US",
+     "keyboard": "us",
+     "timezone": "America/New_York",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "reboot"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "de-uefi",
+   "options": "--uefi",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "de_DE",
+     "keyboard": "de",
+     "timezone": "Europe/Berlin",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "bios-cdrom",
+   "options": "--media cdrom",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "lvm",
+   "options": "",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": true,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "lvm-multi-uefi",
+   "options": "--uefi --disk-bus nvme",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "multi",
+     "lvm": true,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "offline",
+   "options": "--no-network",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "ssh-off",
+   "options": "--serial-target --no-ansible",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": false,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "offline-uefi",
+   "options": "--no-network --uefi",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "plain-bios",
+   "options": "",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "plain"
+  },
+  {
+   "name": "plain-uefi",
+   "options": "--uefi",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "plain"
+  },
+  {
+   "name": "user-no-sudo",
+   "options": "",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "anna",
+     "password": "***",
+     "user_sudo": false
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "plain"
+  },
+  {
+   "name": "fr",
+   "options": "",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "fr_FR",
+     "keyboard": "fr",
+     "timezone": "Europe/Paris",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "plain"
+  },
+  {
+   "name": "es-uefi",
+   "options": "--uefi",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "es_ES",
+     "keyboard": "es",
+     "timezone": "Europe/Madrid",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "plain"
+  },
+  {
+   "name": "pt",
+   "options": "",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "pt_PT",
+     "keyboard": "pt",
+     "timezone": "Europe/Lisbon",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "plain"
+  },
+  {
+   "name": "pt-br",
+   "options": "",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "pt_BR",
+     "keyboard": "br",
+     "timezone": "America/Sao_Paulo",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "plain"
+  },
+  {
+   "name": "nl-uefi",
+   "options": "--uefi",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "nl_NL",
+     "keyboard": "nl",
+     "timezone": "Europe/Amsterdam",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "plain"
+  },
+  {
+   "name": "pl",
+   "options": "",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "pl_PL",
+     "keyboard": "pl",
+     "timezone": "Europe/Warsaw",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "plain"
+  },
+  {
+   "name": "en-gb",
+   "options": "",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "en_GB",
+     "keyboard": "gb",
+     "timezone": "Europe/London",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "plain"
+  }
+ ]
+}

@@ -6,6 +6,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const DRAFT = "preseed-validator.draft.v1";
 let META, P, V = { errors: [], warnings: [] }, step = 0;
+let strict = false;
+try { strict = localStorage.getItem("preseed-validator.strict") === "1"; } catch (e) { /* private mode */ }
 let previewFiles = [], fileSel = null, fileView = "diff", job = null, logOffset = 0, pollTimer = null;
 
 // ---------------------------------------------------------------- utils
@@ -115,7 +117,7 @@ function fillSelects() {
 const STEP_OF = f => /^(profile_name|system)/.test(f) ? 0 : /^accounts/.test(f) ? 1
   : /^(services|packages|install)/.test(f) ? 2 : 3;
 const validateSoon = debounce(async () => {
-  try { V = await api("/api/validate", { profile: P }); } catch (e) { V = { errors: [{ field: "", msg: e.message }], warnings: [] }; }
+  try { V = await api("/api/validate", { profile: P, strict }); } catch (e) { V = { errors: [{ field: "", msg: e.message }], warnings: [] }; }
   markErrors(); if (step === 3) renderSummary();
 }, 250);
 
@@ -163,6 +165,7 @@ function renderSummary() {
     ["Services", [P.services.ssh && (P.services.ssh_password_auth ? "SSH" : "SSH (keys only)"),
       P.services.auto_updates && "automatic updates", P.services.ansible && "Ansible-ready"].filter(Boolean).join(", ") || "none"],
     ["Install", `${META.partitioning[P.install.partitioning] || P.install.partitioning}${P.install.lvm ? " (LVM)" : ""} · then ${P.install.after_install}`],
+    ["Install-tested", coverageText()],
   ];
   $("#summary").replaceChildren(...items.map(([k, v]) => el("div", { class: "card" }, el("b", { text: k }), el("span", { text: v }))));
 
@@ -177,6 +180,13 @@ function renderSummary() {
       : "The container is not privileged: restart it with --privileged (see below) to build the ISO.")
     : e.can_build ? `Build from the browser with ${e.engine}${e.root ? " (root)" : " (sudo)"}: ~6-10 min, downloads ~1 GB.`
     : `Build from the browser not available (${!e.engine ? "docker/podman missing" : "needs root or passwordless sudo"}): you will get the command.`;
+}
+
+function coverageText() {
+  const c = V.coverage || META.coverage;
+  if (!c || !c.date) return "no install test results";
+  const hw = c.hardware ? Object.values(c.hardware).flat().join(", ") : "";
+  return `${c.tested ? "yes, every option" : "not every option (see warnings)"} · ${c.passed}/${c.cases} installs passed on ${c.date}` + (hw ? ` · ${hw}` : "");
 }
 
 // ---------------------------------------------------------------- preview
@@ -209,7 +219,7 @@ $$(".file-tabs button").forEach(b => b.addEventListener("click", () => {
 // ---------------------------------------------------------------- jobs
 async function stage() {
   const btn = $("#stage"); btn.disabled = true; btn.textContent = "Preparing…";
-  try { job = await api("/api/stage", { profile: P }); renderJob(); loadJobs(); }
+  try { job = await api("/api/stage", { profile: P, strict }); renderJob(); loadJobs(); }
   catch (e) { $("#job").replaceChildren(el("div", { class: "note err", text: e.message })); }
   finally { btn.disabled = V.errors.length > 0; btn.textContent = "Prepare the tree"; }
 }
@@ -308,6 +318,12 @@ $$("#steps button").forEach(b => b.addEventListener("click", () => go(Number(b.d
 $("#prev").addEventListener("click", () => go(step - 1));
 $("#next").addEventListener("click", () => go(step + 1));
 $("#stage").addEventListener("click", stage);
+$("#strict").checked = strict;
+$("#strict").addEventListener("change", ev => {
+  strict = ev.target.checked;
+  try { localStorage.setItem("preseed-validator.strict", strict ? "1" : "0"); } catch (e) { /* ignore */ }
+  validateSoon();
+});
 
 function rerender() { syncInputs(); changed(); if (step === 3) renderSummary(); }
 

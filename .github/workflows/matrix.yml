@@ -63,8 +63,9 @@ jobs:
           name: matrix
           path: |
             tests/matrix-results.md
+            tests/matrix-results.json
             out/matrix/
-            out/ci/base/build.log
+            out/ci/*/build.log
             out/test/*/installer.log
             out/test/*/screen.png
             out/test/*/playbook-*.log
@@ -72,7 +73,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add tests/matrix-results.md tests/installer.id
+          git add tests/matrix-results.md tests/matrix-results.json tests/installer.id
           git diff --cached --quiet && exit 0
           git commit -m "matrix: results for installer ${{ needs.detect.outputs.installer }}"
           git pull --rebase -q && git push

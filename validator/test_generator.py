@@ -135,6 +135,51 @@ class Validation(unittest.TestCase):
         self.assertIn("services.ssh_keys", self.fields(profile(services__ssh_keys="not a key")))
 
 
+class Coverage(unittest.TestCase):
+    """tests/matrix-results.json -> which option values count as install-tested."""
+
+    def results(self, *cases):
+        return {"date": "2026-01-01", "installer": "x",
+                "cases": [{"name": n, "options": o, "result": r, "profile": p, "base_profile": b}
+                          for n, o, r, p, b in cases]}
+
+    def test_untested_without_results(self):
+        c = g.coverage(profile(), {"cases": []})
+        self.assertEqual(c["summary"], {"tested": False})
+        self.assertIn("system.locale", {u["field"] for u in c["untested"]})
+
+    def test_passed_values_count(self):
+        base = profile()
+        de = profile(system__locale="de_DE")
+        r = self.results(("a", "", "PASS", base, base), ("b", "--uefi", "PASS", de, base))
+        self.assertEqual(g.coverage(de, r)["untested"], [])
+        self.assertTrue(g.coverage(base, r)["summary"]["tested"])
+        self.assertEqual(g.coverage(base, r)["summary"]["hardware"]["firmware"], ["BIOS", "UEFI"])
+        fr = g.coverage(profile(system__locale="fr_FR"), r)
+        self.assertEqual([(u["field"], u["value"]) for u in fr["untested"]], [("system.locale", "fr_FR")])
+
+    def test_failed_value_is_an_error(self):
+        base, lvm = profile(), profile(install__lvm=True)
+        r = self.results(("a", "", "PASS", base, base), ("b", "", "FAIL", lvm, base))
+        self.assertEqual([f["value"] for f in g.coverage(lvm, r)["failing"]], ["atomic + LVM"])
+
+    def test_iso_facets_come_from_the_base(self):
+        # a case may switch Ansible off in its preseed, but the ISO it ran on was built Ansible-ready
+        ans = profile(accounts__user="anna", accounts__password="segreto123", services__ansible=True,
+                      services__ssh_keys="ssh-ed25519 AAAA me@pc")
+        plain_case = profile(accounts__user="anna", accounts__password="segreto123")
+        r = self.results(("a", "", "PASS", plain_case, ans))
+        self.assertIn(("services.ansible", "off"),
+                      [(u["field"], u["value"]) for u in g.coverage(plain_case, r)["untested"]])
+
+    def test_strict_turns_warnings_into_errors(self):
+        p = profile(system__locale="fr_FR")
+        loose, strict = g.validate(p), g.validate(p, strict=True)
+        untested = [w for w in loose["warnings"] if "not covered" in w["msg"]]
+        if untested:   # depends on the committed results; nothing to compare if fr_FR passed there
+            self.assertTrue(any("not covered" in e["msg"] for e in strict["errors"]))
+
+
 class Stage(unittest.TestCase):
     def test_stage_and_check(self):
         with tempfile.TemporaryDirectory() as t:

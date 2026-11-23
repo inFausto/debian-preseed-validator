@@ -16,3 +16,4 @@ lvm-multi-uefi	{"install": {"lvm": true, "partitioning": "multi"}}	--uefi --disk
 offline	{}	--no-network
 ssh-off	{"services": {"ssh": false, "ansible": false}}	--serial-target --no-ansible
 offline-uefi	{}	--no-network --uefi
+lvm-home	{"install": {"lvm": true, "partitioning": "home"}}	

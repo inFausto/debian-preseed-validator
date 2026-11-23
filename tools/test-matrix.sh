@@ -10,7 +10,8 @@
 # Only preseed-level options vary: packages and rootfs files come from the base ISO, so the
 # overrides must not change the user name, packages or services that write files.
 # A case with the option --no-ansible does not get --ssh/--key/--playbook (e.g. SSH turned off).
-# Results: out/matrix/<timestamp>/results.md (+ one log per case). Exit 0 only if all pass.
+# Results: out/matrix/<timestamp>/results.md, results.json (for the generator's coverage check:
+# each case's profile + the base profile actually installed) and one log per case. Exit 0 only if all pass.
 # =============================================================================
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -89,9 +90,27 @@ fails=0
             s=$(grep -o 'screenshot of the installer: .*' "$log" | sed 's/.*: //' || true)
             [ -n "$s" ] && detail="$detail — screenshot: $s"
         fi
+        printf '%s\t%s\n' "$name" "$res" >> "$M/status"
         echo "| $name | ${opts:-—} | $res | ${mins:+~$mins min} | $detail |"
     done < "$M/cases"
 } > "$M/results.md"
+python3 - "$M" "$PROFILE" <<'PY'
+import json, sys
+m, base = sys.argv[1], json.load(open(sys.argv[2]))
+def clean(p):          # test data only, but no keys or passwords in a file that gets committed
+    p["services"]["ssh_keys"] = "<key>" if p["services"].get("ssh_keys") else ""
+    for k in ("root_password", "password"):
+        p["accounts"][k] = "***" if p["accounts"].get(k) else ""
+    return p
+status = dict(l.rstrip("\n").split("\t") for l in open(m + "/status"))
+cases = []
+for line in open(m + "/cases"):
+    name, opts = (line.rstrip("\n").split("\t") + [""])[:2]
+    prof = json.load(open(f"{m}/{name}.json"))
+    cases.append({"name": name, "options": opts, "result": status[name],
+                  "profile": clean(prof), "base_profile": clean(json.loads(json.dumps(base)))})
+json.dump({"cases": cases}, open(m + "/results.json", "w"), indent=1)
+PY
 cat "$M/results.md"
 echo "results: $M/results.md"
 [ "$fails" = 0 ]

@@ -16,7 +16,7 @@
   },
   "services": {
     "ssh": true,
-    "ssh_password_auth": true,
+    "ssh_password_auth": false,
     "ssh_keys": "",
     "auto_updates": false,
     "ansible": true

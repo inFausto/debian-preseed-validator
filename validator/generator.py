@@ -10,7 +10,8 @@ Every edit of an existing file is anchored: if the anchor is not found exactly
 once the generator stops (GenError) instead of producing a half-patched image,
 the same "every assumption checked" rule the build script follows.
 
-    python3 validator/generator.py PROFILE.json OUT_DIR    # stage + tools/check.sh
+    python3 validator/generator.py [--strict] PROFILE.json OUT_DIR    # stage + tools/check.sh
+    (--strict: refuse option values no passing install test covers, tests/matrix-results.json)
     python3 validator/generator.py --default > profile.json
     python3 validator/generator.py --preseed PROFILE.json > preseed.cfg   # only the preseed
 """
@@ -27,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 PRESEED = "build/amd64/live-build/includes.installer/preseed.cfg"
 PACKAGES = "build/amd64/live-build/package-lists/base.list.chroot"
+RESULTS = os.path.join(REPO, "tests", "matrix-results.json")
 
 
 class GenError(Exception):
@@ -105,7 +107,8 @@ RE_TZ = re.compile(r"^(UTC|[A-Z][A-Za-z_]+(/[A-Za-z0-9_+-]+){1,2})$")
 RE_PKG = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
 
 
-def validate(profile):
+def validate(profile, strict=False):
+    """strict: an option value no passing install test covers is an error, not a warning."""
     p = normalize(profile)
     err, warn = [], []
     E = lambda f, m: err.append({"field": f, "msg": m})
@@ -158,7 +161,99 @@ def validate(profile):
         W("services.ansible", "Ansible: the user gets sudo WITHOUT a password (needed for unattended runs)")
     if sv["ssh"] and not acc["user"] and not sv["ssh_keys"].strip():
         W("services.ssh", "no user and no SSH keys: Debian refuses root password logins over SSH")
-    return {"errors": err, "warnings": warn}
+    cov = coverage(p)
+    for f in cov["failing"]:
+        E(f["field"], f"{f['label']} '{f['value']}' FAILED the last install test ({cov['date']})")
+    for f in cov["untested"]:
+        (E if strict else W)(f["field"], f"{f['label']} '{f['value']}' is not covered by a passing install test yet")
+    return {"errors": err, "warnings": warn, "coverage": cov["summary"]}
+
+
+# --------------------------------------------------------------------------
+# Install-test coverage: tests/matrix-results.json, written by tools/ci-matrix.sh
+# --------------------------------------------------------------------------
+# facet -> (profile field shown in the UI, label). Each option value of a profile must have passed
+# in at least one real install; independent options are not multiplied out (partitioning and LVM
+# interact, so they are one facet).
+FACETS = {
+    "locale": ("system.locale", "language"),
+    "partitioning": ("install.partitioning", "partitioning"),
+    "after_install": ("install.after_install", "after installation"),
+    "root": ("accounts.lock_root", "root account"),
+    "user": ("accounts.user", "user"),
+    "ssh": ("services.ssh", "SSH"),
+    "ssh_login": ("services.ssh_password_auth", "SSH login"),
+    "ansible": ("services.ansible", "Ready for Ansible"),
+    "auto_updates": ("services.auto_updates", "automatic updates"),
+}
+
+
+def facets(profile, base=None):
+    """The install-relevant values of a profile. The test matrix swaps only the preseed of a base
+    ISO, so what the ISO carries itself (files, packages) comes from the base profile installed."""
+    p = normalize(profile)
+    b = normalize(base) if base is not None else p
+    a, s, bs = p["accounts"], p["services"], b["services"]
+    return {
+        # in the preseed
+        "locale": p["system"]["locale"],
+        "partitioning": p["install"]["partitioning"] + (" + LVM" if p["install"]["lvm"] else ""),
+        "after_install": p["install"]["after_install"],
+        "root": "no password (user has sudo)" if a["lock_root"] else "password",
+        "user": "none" if not a["user"] else ("with sudo" if a["user_sudo"] or a["lock_root"] else "without sudo"),
+        "ssh": "on" if s["ssh"] else "off",
+        # in the ISO (rootfs files, packages)
+        "ssh_login": "keys only" if bs["ssh"] and not bs["ssh_password_auth"] else "password allowed",
+        "ansible": "on" if bs["ansible"] else "off",
+        "auto_updates": "on" if bs["auto_updates"] else "off",
+    }
+
+
+def machine(options):
+    """The test VM of a matrix case, from its test-install.sh options."""
+    w = options.split()
+    val = lambda flag, default: w[w.index(flag) + 1] if flag in w[:-1] else default
+    return {"firmware": "UEFI" if "--uefi" in w else "BIOS", "disk": val("--disk-bus", "virtio"),
+            "disks": val("--disks", "1"), "media": val("--media", "usb"),
+            "network": "offline" if "--no-network" in w else "online"}
+
+
+def load_results(path=RESULTS):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def coverage(profile, results=None):
+    results = results if results is not None else load_results()
+    out = {"untested": [], "failing": [], "date": None, "summary": None}
+    mine = facets(profile)
+    if not results or not results.get("cases"):
+        out["untested"] = [{"field": FACETS[k][0], "label": FACETS[k][1], "value": v} for k, v in mine.items()]
+        out["summary"] = {"tested": False}
+        return out
+    passed, failed = {}, {}
+    for c in results["cases"]:
+        for k, v in facets(c["profile"], c.get("base_profile")).items():
+            (passed if c["result"] == "PASS" else failed).setdefault(k, set()).add(v)
+    for k, v in mine.items():
+        if v in passed.get(k, ()):
+            continue
+        item = {"field": FACETS[k][0], "label": FACETS[k][1], "value": v}
+        out["failing" if v in failed.get(k, ()) else "untested"].append(item)
+    out["date"] = results.get("date")
+    hardware = {}
+    for c in results["cases"]:
+        if c["result"] == "PASS":
+            for k, v in machine(c["options"]).items():
+                hardware.setdefault(k, set()).add(v)
+    hardware = {k: sorted(v) for k, v in hardware.items()}
+    out["summary"] = {"tested": not out["untested"] and not out["failing"], "date": results.get("date"),
+                      "installer": results.get("installer"), "cases": len(results["cases"]),
+                      "passed": sum(c["result"] == "PASS" for c in results["cases"]), "hardware": hardware}
+    return out
 
 
 # --------------------------------------------------------------------------
@@ -295,8 +390,8 @@ def redacted(p):
     return r
 
 
-def stage(profile, dest, run_check=True):
-    v = validate(profile)
+def stage(profile, dest, run_check=True, strict=False):
+    v = validate(profile, strict)
     if v["errors"]:
         raise GenError("invalid profile: " + "; ".join(f"{e['field']}: {e['msg']}" for e in v["errors"]))
     p = normalize(profile)
@@ -351,10 +446,12 @@ def preview(profile):
 
 
 def main(argv):
+    strict = "--strict" in argv
+    argv = [a for a in argv if a != "--strict"]
     if argv[1:2] == ["--preseed"] and len(argv) == 3:
         with open(argv[2]) as f:
             profile = json.load(f)
-        v = validate(profile)
+        v = validate(profile, strict)
         if v["errors"]:
             print("ERROR: " + "; ".join(f"{e['field']}: {e['msg']}" for e in v["errors"]), file=sys.stderr)
             return 1
@@ -370,7 +467,7 @@ def main(argv):
     with open(argv[1]) as f:
         profile = json.load(f)
     try:
-        r = stage(profile, argv[2])
+        r = stage(profile, argv[2], strict=strict)
     except GenError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1

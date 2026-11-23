@@ -23,7 +23,7 @@ a VM harness proves any preseed with a real install. The test matrix is not writ
 1. ~~VM test harness~~: `tools/test-install.sh` (any preseed via netboot, or a built ISO). Both modes
    pass on trixie with KVM, BIOS and UEFI.
 2. ~~Test matrix~~: `tools/test-matrix.sh` + `tests/matrix.tsv` (LVM, offline, no SSH included). Still to add: crypto.
-3. Generate only tested combinations.
+3. ~~Generate only tested combinations~~: coverage check against `tests/matrix-results.json`, `--strict`.
 4. ~~Scheduled re-runs on every Debian point release~~: `.github/workflows/matrix.yml`.
 5. ~~`--playbook`~~ in the harness: run an Ansible playbook on the fresh VM, twice (second run `changed=0`).
 6. CLI, then MCP server.
@@ -67,6 +67,24 @@ from `tests/base-profile.json`, every case, the example playbook, `tests/matrix-
 GitHub Actions: `check` (every push: tests + netboot self-check, BIOS and UEFI) and `matrix` (`tools/ci-matrix.sh`
 weekly, by hand, and whenever Debian publishes a new trixie installer; commits the refreshed results). Only preseed-level options can vary per case: packages and files
 added to the system come from the base ISO.
+
+## Install-tested options
+
+`tests/matrix-results.json` (written by `tools/ci-matrix.sh`, refreshed by CI) says which option values passed a
+real install. The generator checks every profile against it: a value no passing case covers is a warning (an
+error with `--strict`, or "Only install-tested options" in the web app), a value that failed is always an error.
+
+What counts: language, partitioning (+ LVM), after installation, root account, user (none / with sudo /
+without sudo), SSH on/off, SSH login, Ready for Ansible, automatic updates. Each value must have passed at least
+once; independent options are not multiplied out. The matrix swaps only the preseed of a base ISO, so values the
+ISO carries itself (SSH login, Ansible, automatic updates) count from the base profile that was installed. Two
+bases cover both sides: Ansible-ready (`tests/base-profile.json`) and plain (`tests/base-profile-plain.json`).
+Hostname, domain, time zone, keyboard, passwords and extra packages are not facets (extra packages are checked
+by the ISO build itself).
+
+```sh
+python3 validator/generator.py --strict profile.json out/tree
+```
 
 ## Ansible
 

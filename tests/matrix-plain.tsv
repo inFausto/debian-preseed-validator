@@ -1,0 +1,12 @@
+# Test matrix on the plain base ISO (tests/base-profile-plain.json: default profile, root only,
+# automatic updates): what the Ansible-ready base cannot show. Same format as tests/matrix.tsv.
+plain-bios	{}	
+plain-uefi	{}	--uefi
+user-no-sudo	{"accounts": {"user": "anna", "password": "segreto123", "user_sudo": false}}	
+fr	{"system": {"locale": "fr_FR", "keyboard": "fr", "timezone": "Europe/Paris"}}	
+es-uefi	{"system": {"locale": "es_ES", "keyboard": "es", "timezone": "Europe/Madrid"}}	--uefi
+pt	{"system": {"locale": "pt_PT", "keyboard": "pt", "timezone": "Europe/Lisbon"}}	
+pt-br	{"system": {"locale": "pt_BR", "keyboard": "br", "timezone": "America/Sao_Paulo"}}	
+nl-uefi	{"system": {"locale": "nl_NL", "keyboard": "nl", "timezone": "Europe/Amsterdam"}}	--uefi
+pl	{"system": {"locale": "pl_PL", "keyboard": "pl", "timezone": "Europe/Warsaw"}}	
+en-gb	{"system": {"locale": "en_GB", "keyboard": "gb", "timezone": "Europe/London"}}	

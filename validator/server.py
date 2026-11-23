@@ -173,7 +173,7 @@ def public_job(j):
                                    "isos", "check", "warnings")} | {"command": shell_command(j)}
 
 
-def create_job(profile):
+def create_job(profile, strict=False):
     jid = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6]
     d = job_path(jid)
     os.makedirs(d, mode=0o700)
@@ -181,7 +181,7 @@ def create_job(profile):
     job = {"id": jid, "dir": d, "profile_name": p["profile_name"], "status": "staging",
            "created": time.strftime("%Y-%m-%d %H:%M:%S"), "finished": None}
     try:
-        r = g.stage(profile, os.path.join(d, "tree"))
+        r = g.stage(profile, os.path.join(d, "tree"), strict=strict)
     except Exception:
         shutil.rmtree(d, ignore_errors=True)
         raise
@@ -273,6 +273,7 @@ def meta():
     return {"version": version, "locales": g.LOCALES, "keyboards": g.KEYBOARDS,
             "partitioning": g.PARTITIONING, "timezones": ["UTC"] + tzs,
             "default_profile": g.default_profile(),
+            "coverage": g.coverage(g.default_profile())["summary"],
             "engine": {k: ENGINE[k] for k in ("engine", "root", "sudo", "privileged", "can_build")}}
 
 
@@ -364,11 +365,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             data = self.body()
             if path == "/api/validate":
-                return self.send(200, g.validate(data.get("profile") or {}))
+                return self.send(200, g.validate(data.get("profile") or {}, bool(data.get("strict"))))
             if path == "/api/preview":
                 return self.send(200, {"files": g.preview(data.get("profile") or {})})
             if path == "/api/stage":
-                return self.send(200, public_job(create_job(data.get("profile") or {})))
+                return self.send(200, public_job(create_job(data.get("profile") or {}, bool(data.get("strict")))))
             m = re.match(r"^/api/jobs/([^/]+)/(build|cancel|delete)$", path)
             if m:
                 jid, action = m.groups()

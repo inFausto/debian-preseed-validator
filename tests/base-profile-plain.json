@@ -1,0 +1,32 @@
+{
+  "profile_name": "ci-plain",
+  "system": {
+    "locale": "it_IT",
+    "keyboard": "it",
+    "timezone": "Europe/Rome",
+    "hostname": "ptest",
+    "domain": "lan"
+  },
+  "accounts": {
+    "root_password": "test1234",
+    "lock_root": false,
+    "user": "",
+    "password": "",
+    "user_sudo": true
+  },
+  "services": {
+    "ssh": true,
+    "ssh_password_auth": true,
+    "ssh_keys": "",
+    "auto_updates": true,
+    "ansible": false
+  },
+  "packages": {
+    "extra": []
+  },
+  "install": {
+    "partitioning": "atomic",
+    "lvm": false,
+    "after_install": "poweroff"
+  }
+}
