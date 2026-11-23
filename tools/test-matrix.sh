@@ -3,7 +3,7 @@
 # test-matrix.sh — run every case of tests/matrix.tsv as a real install in a VM.
 #
 #   tools/test-matrix.sh --iso BASE.iso --profile BASE.json [--cases FILE] [-j N] [--only NAME]
-#                        [--ssh USER --key FILE]   (passed to every case: Ansible readiness check)
+#                        [--ssh USER --key FILE [--playbook FILE]]   (passed to every case)
 #
 # Each case = base profile + JSON overrides -> preseed (generator --preseed) -> installed with
 # the ISO's own installer (tools/test-install.sh --iso BASE.iso --preseed case.cfg OPTIONS).
@@ -24,6 +24,7 @@ while [ $# -gt 0 ]; do
         --only) ONLY=$2; shift ;;
         --ssh) SSH+=(--ssh "$2"); shift ;;
         --key) SSH+=(--key "$(realpath "$2")"); shift ;;
+        --playbook) SSH+=(--playbook "$(realpath "$2")"); shift ;;
         *) sed -n '2,/^# ====/p' "$0" | sed 's/^# \{0,1\}//'; exit 3 ;;
     esac
     shift
@@ -76,7 +77,7 @@ fails=0
         log="$M/$name.log"
         mins=$(grep -o 'after ~[0-9]* min' "$log" | grep -o '[0-9]*' || true)
         if grep -q '^PASS' "$log"; then
-            res=PASS detail=$( (grep -o -e 'boot ok: .*' -e 'ansible ok: .*' "$log" || true) | sed 's/^[a-z]* ok: //' | paste -sd ';' | sed 's/;/; /')
+            res=PASS detail=$( (grep -o -e 'boot ok: .*' -e 'ansible ok: .*' -e 'playbook run 2 ok: .*' "$log" || true) | sed -e 's/^[a-z0-9 ]* ok: //' -e 's/  */ /g' -e 's/ *$//' | paste -sd ';' | sed 's/;/; /g')
         else
             res=FAIL fails=$((fails + 1))
             detail=$( (grep -h -m1 -e '^FAIL' "$log" || tail -1 "$log") | sed 's/|/\\|/g')

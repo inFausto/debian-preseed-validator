@@ -1,0 +1,7 @@
+# Harness self-check: must FAIL the idempotence check (a command always reports "changed").
+- name: Not safe to re-run
+  hosts: all
+  become: true
+  tasks:
+    - name: Append a line every run
+      ansible.builtin.shell: echo "run" >> /root/runs.log

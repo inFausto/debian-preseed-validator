@@ -1,0 +1,23 @@
+# Harness self-check: a small playbook that must PASS (twice, second run changed=0).
+#   tools/test-install.sh --iso X.iso --ssh tester --key KEY --playbook tests/playbooks/example.yml
+- name: Example configuration of a fresh install
+  hosts: all
+  become: true
+  tasks:
+    - name: Install a few tools
+      ansible.builtin.apt:
+        name: [htop, tmux]
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Message of the day
+      ansible.builtin.copy:
+        dest: /etc/motd
+        content: "Configured by Ansible\n"
+        mode: "0644"
+
+    - name: Time sync is running
+      ansible.builtin.systemd_service:
+        name: systemd-timesyncd
+        state: started
+        enabled: true

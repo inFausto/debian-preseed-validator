@@ -98,6 +98,10 @@ if ls "$ROOT"/etc/ssh/ssh_host_* >/dev/null 2>&1; then
     echo "ERROR 4: SSH host keys present in the squashfs"; exit 1
 fi
 [ -s "$ROOT/etc/systemd/system/ssh-hostkeys.service" ] || { echo "ERROR 4: ssh-hostkeys.service missing"; exit 1; }
+# without it the installed system has no Debian mirror and no security updates
+grep -q '^URIs: http://security.debian.org/debian-security$' "$ROOT/etc/apt/sources.list.d/debian.sources" 2>/dev/null \
+    || { echo "ERROR 4: /etc/apt/sources.list.d/debian.sources missing or without security"; exit 1; }
+[ -s "$ROOT/usr/share/keyrings/debian-archive-keyring.gpg" ] || { echo "ERROR 4: debian-archive-keyring missing"; exit 1; }
 PR=binary/live/filesystem.packages-remove
 if [ -f "$PR" ]; then
     for p in $CRIT; do

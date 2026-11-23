@@ -25,7 +25,7 @@ a VM harness proves any preseed with a real install. The test matrix is not writ
 2. ~~Test matrix~~: `tools/test-matrix.sh` + `tests/matrix.tsv`. Still to add: LVM/crypto, no network.
 3. Generate only tested combinations.
 4. Scheduled re-runs on every Debian point release.
-5. `--playbook` in the harness: run an Ansible playbook on the fresh VM, twice (second run `changed=0`).
+5. ~~`--playbook`~~ in the harness: run an Ansible playbook on the fresh VM, twice (second run `changed=0`).
 6. CLI, then MCP server.
 
 ## Testing a preseed in a VM
@@ -57,14 +57,22 @@ tools/test-matrix.sh --iso BASE.iso --profile BASE.json [--ssh USER --key FILE] 
 ```
 
 Runs every case of `tests/matrix.tsv` (profile overrides + harness options) as a real install on the base ISO
-and writes `out/matrix/<timestamp>/results.md`. Latest run: `tests/matrix-results.md` (11/11 PASS). Only preseed-level options can vary per case: packages and files
+and writes `out/matrix/<timestamp>/results.md`. Latest run: `tests/matrix-results.md` (11/11 PASS, with the example playbook). Only preseed-level options can vary per case: packages and files
 added to the system come from the base ISO.
 
 ## Ansible
 
 The profile option "Ready for Ansible" adds python3, gives the user passwordless sudo, requires an SSH key
-and writes `ansible-inventory.ini` into the generated tree. Ansible takes over after the install;
-the harness check above proves the machine is reachable and ready for it.
+and writes `ansible-inventory.ini` into the generated tree. Ansible takes over after the install.
+
+```sh
+tools/test-install.sh --iso X.iso --ssh USER --key KEY --playbook site.yml
+```
+
+After the boot the harness runs the playbook (`hosts: all`) on the fresh VM twice: both runs must succeed
+and the second must report `changed=0`, so the playbook is proven safe to re-run on a machine installed
+from this preseed. `tests/playbooks/` has one playbook that must pass and one that must fail this check.
+`tools/test-matrix.sh` passes `--playbook` to every case.
 
 ## Running the current web app
 

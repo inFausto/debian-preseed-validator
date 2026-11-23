@@ -18,6 +18,8 @@
 #   --disk-bus BUS     virtio (default, /dev/vda), sata (/dev/sda) or nvme (/dev/nvme0n1)
 #   --ssh USER --key FILE  after the boot: log in with the key and check what Ansible needs
 #                      (passwordless sudo, python3); also makes a missing SSH banner a failure
+#   --playbook FILE    with --ssh/--key: run an Ansible playbook (hosts: all) on the fresh VM, twice:
+#                      both runs must succeed and the second must report changed=0 (safe to re-run)
 #   --boot-args "..."  extra installer boot options (e.g. "auto=true priority=critical")
 #   --keep             keep the disk image after a pass
 #
@@ -29,7 +31,8 @@
 # PASS = the install ends by itself (power off or reboot) AND the installed disk answers with
 #        an SSH banner (or a login prompt, if the installed system has a serial console).
 # FAIL = timeout/crash: the pending debconf question and the end of the installer log.
-# Exit: 0 pass, 1 install failed, 2 installed system did not boot, 3 usage/missing tools.
+# Exit: 0 pass, 1 install failed, 2 installed system did not boot (or no SSH login),
+#       3 usage/missing tools, 4 playbook failed or not idempotent.
 # Work dir: out/test/<timestamp>/ (serial logs, disk), printed at the end.
 # Needs: qemu-system-x86_64 qemu-img curl cpio gzip sha256sum python3 (bsdtar for --iso, OVMF for --uefi);
 #        /dev/kvm recommended.
@@ -37,7 +40,7 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 
-PRESEED= ISO= DIST=trixie TIMEOUT=40 DISK=20 KEEP=0 USER_ARGS= UEFI=0 DISKS=1 BUS=virtio SSH_USER= SSH_KEY= MEDIA=usb
+PRESEED= ISO= DIST=trixie TIMEOUT=40 DISK=20 KEEP=0 USER_ARGS= UEFI=0 DISKS=1 BUS=virtio SSH_USER= SSH_KEY= MEDIA=usb PLAYBOOK=
 while [ $# -gt 0 ]; do
     case "$1" in
         --preseed) PRESEED=$(realpath "$2"); shift ;;
@@ -50,6 +53,7 @@ while [ $# -gt 0 ]; do
         --uefi) UEFI=1 ;;
         --media) MEDIA=$2; shift ;;
         --ssh) SSH_USER=$2; shift ;;
+        --playbook) PLAYBOOK=$(realpath "$2"); shift ;;
         --key) SSH_KEY=$(realpath "$2"); shift ;;
         --disks) DISKS=$2; shift ;;
         --disk-bus) BUS=$2; shift ;;
@@ -63,6 +67,10 @@ for f in $PRESEED $ISO; do [ -f "$f" ] || { echo "ERROR: $f not found"; exit 3; 
     || { echo "ERROR: bad --timeout/--disk/--dist/--disks (1-4)"; exit 3; }
 [ -z "$SSH_USER$SSH_KEY" ] || { [[ "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] && [ -f "$SSH_KEY" ]; } \
     || { echo "ERROR: --ssh USER and --key FILE go together"; exit 3; }
+if [ -n "$PLAYBOOK" ]; then
+    [ -f "$PLAYBOOK" ] && [ -n "$SSH_USER" ] || { echo "ERROR: --playbook needs an existing file and --ssh/--key"; exit 3; }
+    command -v ansible-playbook >/dev/null || { echo "ERROR: ansible-playbook missing (ansible-core)"; exit 3; }
+fi
 case "$MEDIA" in usb|cdrom) ;; *) echo "ERROR: --media usb or cdrom"; exit 3 ;; esac
 case "$BUS" in virtio|sata|nvme) ;; *) echo "ERROR: --disk-bus virtio, sata or nvme"; exit 3 ;; esac
 OVMF_CODE= OVMF_VARS=
@@ -223,9 +231,6 @@ if [ -n "$how" ] && [ -n "$SSH_USER" ]; then
         'sudo -n true && echo "sudo ok" && python3 -c "import sys; print(\"python\", sys.version.split()[0])"' 2>&1 \
         | tr '\n' ' ') || ansible="FAILED: $ansible"
 fi
-kill $QPID 2>/dev/null || true
-wait $QPID 2>/dev/null || true
-trap - EXIT
 if [ -n "$SSH_USER" ] && [[ -z "$ansible" || "$ansible" == FAILED* ]]; then
     echo "FAIL: ssh $SSH_USER with the key: ${ansible:-no SSH banner}"
     echo "work dir: $W"
@@ -240,5 +245,37 @@ if [ -z "$how" ]; then
 fi
 echo "boot ok: $how"
 [ -z "$ansible" ] || echo "ansible ok: ssh $SSH_USER with the key, $ansible"
+
+# -----------------------------------------------------------------------------
+# 4. Playbook, twice: the second run must change nothing
+# -----------------------------------------------------------------------------
+if [ -n "$PLAYBOOK" ]; then
+    for run in 1 2; do
+        rc=0
+        ANSIBLE_HOST_KEY_CHECKING=False ANSIBLE_NOCOLOR=1 ANSIBLE_RETRY_FILES_ENABLED=False \
+        ansible-playbook -i 127.0.0.1, -u "$SSH_USER" --private-key "$SSH_KEY" \
+            -e "ansible_port=$PORT ansible_python_interpreter=/usr/bin/python3" \
+            --ssh-common-args "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+            "$PLAYBOOK" < /dev/null > "$W/playbook-$run.log" 2>&1 || rc=$?
+        recap=$(grep -A1 '^PLAY RECAP' "$W/playbook-$run.log" | tail -1 | sed 's/^127\.0\.0\.1 *: *//')
+        if [ "$rc" != 0 ]; then
+            echo "FAIL: playbook run $run exited with $rc ($recap)"
+            echo "---- last lines of $W/playbook-$run.log ----"
+            grep -v '^[[:space:]]*$' "$W/playbook-$run.log" | tail -15
+            echo "work dir: $W"
+            exit 4
+        fi
+        echo "playbook run $run ok: $recap"
+    done
+    if ! grep -A1 '^PLAY RECAP' "$W/playbook-2.log" | grep -q ' changed=0 '; then
+        echo "FAIL: playbook not idempotent: the second run changed something. Tasks reported changed:"
+        grep -B1 '^changed:' "$W/playbook-2.log" | grep '^TASK' | sed 's/^TASK \[\(.*\)\] \**$/  \1/'
+        echo "work dir: $W"
+        exit 4
+    fi
+fi
+kill $QPID 2>/dev/null || true
+wait $QPID 2>/dev/null || true
+trap - EXIT
 [ "$KEEP" = 1 ] || rm -f "$W"/disk*.qcow2
 echo "PASS  (work dir: $W)"
