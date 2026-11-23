@@ -81,6 +81,23 @@ class Preseed(unittest.TestCase):
         self.assertTrue(files[g.PACKAGES].endswith("vim\ntmux\nunattended-upgrades\n"))
 
 
+    def test_user_sudo(self):
+        ps = preseed(profile(accounts__user="anna", accounts__password="segreto123"))
+        self.assertIn("in-target usermod -aG sudo anna", ps)
+        ps = preseed(profile(accounts__user="anna", accounts__password="segreto123", accounts__user_sudo=False))
+        self.assertNotIn("usermod", ps)
+
+    def test_ansible_ready(self):
+        p = profile(accounts__user="anna", accounts__password="segreto123", services__ansible=True,
+                    services__ssh_keys="ssh-ed25519 AAAA me@pc")
+        self.assertEqual(g.validate(p)["errors"], [])
+        files, modes = g.stage_files(g.normalize(p))
+        self.assertIn("anna ALL=(ALL) NOPASSWD:ALL", files["rootfs/etc/sudoers.d/90-ansible"])
+        self.assertEqual(modes["rootfs/etc/sudoers.d/90-ansible"], 0o440)
+        self.assertTrue(files[g.PACKAGES].endswith("python3\n"))
+        self.assertIn("ansible_user=anna", files["ansible-inventory.ini"])
+
+
 class Validation(unittest.TestCase):
     def fields(self, p):
         return {e["field"] for e in g.validate(p)["errors"]}
@@ -99,6 +116,13 @@ class Validation(unittest.TestCase):
                     accounts__password="short", packages__extra=["ok", "Bad Pkg"])
         self.assertTrue({"system.hostname", "system.domain", "accounts.user", "accounts.password",
                          "packages.extra"} <= self.fields(p))
+
+    def test_ansible_needs_user_sudo_key(self):
+        f = self.fields(profile(services__ansible=True))
+        self.assertTrue({"accounts.user", "services.ssh_keys"} <= f)
+        f = self.fields(profile(services__ansible=True, accounts__user="anna", accounts__password="segreto123",
+                                accounts__user_sudo=False, services__ssh_keys="ssh-ed25519 AAAA me@pc"))
+        self.assertEqual(f, {"accounts.user_sudo"})
 
     def test_keys_only_needs_keys(self):
         self.assertIn("services.ssh_keys", self.fields(profile(services__ssh_password_auth=False)))

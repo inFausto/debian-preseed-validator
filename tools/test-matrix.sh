@@ -1,0 +1,91 @@
+#!/bin/bash
+# =============================================================================
+# test-matrix.sh — run every case of tests/matrix.tsv as a real install in a VM.
+#
+#   tools/test-matrix.sh --iso BASE.iso --profile BASE.json [--cases FILE] [-j N] [--only NAME]
+#                        [--ssh USER --key FILE]   (passed to every case: Ansible readiness check)
+#
+# Each case = base profile + JSON overrides -> preseed (generator --preseed) -> installed with
+# the ISO's own installer (tools/test-install.sh --iso BASE.iso --preseed case.cfg OPTIONS).
+# Only preseed-level options vary: packages and rootfs files come from the base ISO, so the
+# overrides must not change the user name, packages or services that write files.
+# Results: out/matrix/<timestamp>/results.md (+ one log per case). Exit 0 only if all pass.
+# =============================================================================
+set -euo pipefail
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+
+ISO= PROFILE= CASES="$REPO/tests/matrix.tsv" JOBS=3 ONLY= SSH=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --iso) ISO=$(realpath "$2"); shift ;;
+        --profile) PROFILE=$(realpath "$2"); shift ;;
+        --cases) CASES=$(realpath "$2"); shift ;;
+        -j) JOBS=$2; shift ;;
+        --only) ONLY=$2; shift ;;
+        --ssh) SSH+=(--ssh "$2"); shift ;;
+        --key) SSH+=(--key "$(realpath "$2")"); shift ;;
+        *) sed -n '2,/^# ====/p' "$0" | sed 's/^# \{0,1\}//'; exit 3 ;;
+    esac
+    shift
+done
+[ -f "$ISO" ] && [ -f "$PROFILE" ] && [ -f "$CASES" ] || { echo "ERROR: --iso and --profile files needed"; exit 3; }
+[[ "$JOBS" =~ ^[1-9]$ ]] || { echo "ERROR: -j 1-9"; exit 3; }
+
+M="$REPO/out/matrix/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$M"
+echo "matrix: $ISO, $JOBS at a time -> $M"
+
+run_case() {   # name overrides options
+    local name=$1 over=$2 opts=$3
+    python3 - "$PROFILE" "$over" > "$M/$name.json" <<'PY'
+import json, sys
+base, over = json.load(open(sys.argv[1])), json.loads(sys.argv[2])
+def merge(a, b):
+    for k, v in b.items():
+        a[k] = merge(a.get(k, {}), v) if isinstance(v, dict) else v
+    return a
+print(json.dumps(merge(base, over)))
+PY
+    if ! python3 "$REPO/validator/generator.py" --preseed "$M/$name.json" > "$M/$name.cfg" 2> "$M/$name.log"; then
+        echo "FAIL: invalid profile: $(cat "$M/$name.log")" >> "$M/$name.log"
+        return
+    fi
+    # shellcheck disable=SC2086  # options are words from the cases file
+    "$REPO/tools/test-install.sh" --iso "$ISO" --preseed "$M/$name.cfg" --timeout 30 "${SSH[@]}" $opts >> "$M/$name.log" 2>&1 || true
+}
+
+names=()
+while IFS=$'\t' read -r name over opts; do
+    [[ -z "$name" || "$name" == \#* ]] && continue
+    [ -n "$ONLY" ] && [ "$name" != "$ONLY" ] && continue
+    [[ "$name" =~ ^[a-z0-9-]+$ ]] || { echo "ERROR: bad case name: $name"; exit 3; }
+    names+=("$name")
+    printf '%s\t%s\n' "$name" "${opts:-}" >> "$M/cases"
+    while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n || true; done
+    echo "  start $name ${opts:-}"
+    run_case "$name" "$over" "${opts:-}" < /dev/null &    # nothing in a case may read the cases file
+    sleep 2                                    # distinct work dirs / ports per case
+done < "$CASES"
+wait || true
+
+fails=0
+{
+    echo "| case | options | result | install | detail |"
+    echo "|---|---|---|---|---|"
+    while IFS=$'\t' read -r name opts; do
+        log="$M/$name.log"
+        mins=$(grep -o 'after ~[0-9]* min' "$log" | grep -o '[0-9]*' || true)
+        if grep -q '^PASS' "$log"; then
+            res=PASS detail=$( (grep -o -e 'boot ok: .*' -e 'ansible ok: .*' "$log" || true) | sed 's/^[a-z]* ok: //' | paste -sd ';' | sed 's/;/; /')
+        else
+            res=FAIL fails=$((fails + 1))
+            detail=$( (grep -h -m1 -e '^FAIL' "$log" || tail -1 "$log") | sed 's/|/\\|/g')
+            q=$(grep -o 'pending question: .*' "$log" | sed 's/pending question: //' || true)
+            [ -n "$q" ] && detail="$detail — question: $q"
+        fi
+        echo "| $name | ${opts:-—} | $res | ${mins:+~$mins min} | $detail |"
+    done < "$M/cases"
+} > "$M/results.md"
+cat "$M/results.md"
+echo "results: $M/results.md"
+[ "$fails" = 0 ]

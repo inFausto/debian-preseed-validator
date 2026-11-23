@@ -6,10 +6,18 @@
 #                                                 FILE injected into its initrd (/preseed.cfg)
 #   tools/test-install.sh --iso FILE [opts]       an ISO with the preseed inside (make iso-amd64):
 #                                                 its own installer kernel/initrd + the ISO as cdrom
+#   tools/test-install.sh --iso FILE --preseed P  the ISO's installer with preseed P instead of its own
+#                                                 (test preseed-level options without rebuilding the ISO)
 # opts:
 #   --dist NAME        netboot release (default trixie)
 #   --timeout MIN      install timeout (default 40; x4 without KVM)
 #   --disk GB          virtual disk size (default 20)
+#   --uefi             boot with UEFI firmware (OVMF) instead of BIOS
+#   --media usb|cdrom  how the ISO is attached (default usb: a stick, which is also a disk for d-i)
+#   --disks N          number of virtual disks (default 1)
+#   --disk-bus BUS     virtio (default, /dev/vda), sata (/dev/sda) or nvme (/dev/nvme0n1)
+#   --ssh USER --key FILE  after the boot: log in with the key and check what Ansible needs
+#                      (passwordless sudo, python3); also makes a missing SSH banner a failure
 #   --boot-args "..."  extra installer boot options (e.g. "auto=true priority=critical")
 #   --keep             keep the disk image after a pass
 #
@@ -23,12 +31,13 @@
 # FAIL = timeout/crash: the pending debconf question and the end of the installer log.
 # Exit: 0 pass, 1 install failed, 2 installed system did not boot, 3 usage/missing tools.
 # Work dir: out/test/<timestamp>/ (serial logs, disk), printed at the end.
-# Needs: qemu-system-x86_64 qemu-img curl cpio gzip sha256sum (bsdtar for --iso); /dev/kvm recommended.
+# Needs: qemu-system-x86_64 qemu-img curl cpio gzip sha256sum python3 (bsdtar for --iso, OVMF for --uefi);
+#        /dev/kvm recommended.
 # =============================================================================
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 
-PRESEED= ISO= DIST=trixie TIMEOUT=40 DISK=20 KEEP=0 USER_ARGS=
+PRESEED= ISO= DIST=trixie TIMEOUT=40 DISK=20 KEEP=0 USER_ARGS= UEFI=0 DISKS=1 BUS=virtio SSH_USER= SSH_KEY= MEDIA=usb
 while [ $# -gt 0 ]; do
     case "$1" in
         --preseed) PRESEED=$(realpath "$2"); shift ;;
@@ -38,16 +47,36 @@ while [ $# -gt 0 ]; do
         --disk) DISK=$2; shift ;;
         --boot-args) USER_ARGS=$2; shift ;;
         --keep) KEEP=1 ;;
+        --uefi) UEFI=1 ;;
+        --media) MEDIA=$2; shift ;;
+        --ssh) SSH_USER=$2; shift ;;
+        --key) SSH_KEY=$(realpath "$2"); shift ;;
+        --disks) DISKS=$2; shift ;;
+        --disk-bus) BUS=$2; shift ;;
         *) sed -n '2,/^# ====/p' "$0" | sed 's/^# \{0,1\}//'; exit 3 ;;
     esac
     shift
 done
-if [ -n "$PRESEED" ] && [ -n "$ISO" ] || [ -z "$PRESEED$ISO" ]; then
-    echo "ERROR: give exactly one of --preseed FILE or --iso FILE"; exit 3
+[ -n "$PRESEED$ISO" ] || { echo "ERROR: give --preseed FILE and/or --iso FILE"; exit 3; }
+for f in $PRESEED $ISO; do [ -f "$f" ] || { echo "ERROR: $f not found"; exit 3; }; done
+[[ "$TIMEOUT" =~ ^[0-9]+$ && "$DISK" =~ ^[0-9]+$ && "$DIST" =~ ^[a-z]+$ && "$DISKS" =~ ^[1-4]$ ]] \
+    || { echo "ERROR: bad --timeout/--disk/--dist/--disks (1-4)"; exit 3; }
+[ -z "$SSH_USER$SSH_KEY" ] || { [[ "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] && [ -f "$SSH_KEY" ]; } \
+    || { echo "ERROR: --ssh USER and --key FILE go together"; exit 3; }
+case "$MEDIA" in usb|cdrom) ;; *) echo "ERROR: --media usb or cdrom"; exit 3 ;; esac
+case "$BUS" in virtio|sata|nvme) ;; *) echo "ERROR: --disk-bus virtio, sata or nvme"; exit 3 ;; esac
+OVMF_CODE= OVMF_VARS=
+if [ "$UEFI" = 1 ]; then
+    # Arch (edk2-ovmf), Debian/Ubuntu (ovmf), Fedora (edk2-ovmf)
+    for pair in /usr/share/edk2/x64/OVMF_CODE.4m.fd:/usr/share/edk2/x64/OVMF_VARS.4m.fd \
+                /usr/share/OVMF/OVMF_CODE_4M.fd:/usr/share/OVMF/OVMF_VARS_4M.fd \
+                /usr/share/OVMF/OVMF_CODE.fd:/usr/share/OVMF/OVMF_VARS.fd \
+                /usr/share/edk2/ovmf/OVMF_CODE.fd:/usr/share/edk2/ovmf/OVMF_VARS.fd; do
+        if [ -f "${pair%%:*}" ] && [ -f "${pair#*:}" ]; then OVMF_CODE=${pair%%:*} OVMF_VARS=${pair#*:}; break; fi
+    done
+    [ -n "$OVMF_CODE" ] || { echo "ERROR: --uefi needs OVMF firmware (package edk2-ovmf or ovmf)"; exit 3; }
 fi
-[ -f "$PRESEED$ISO" ] || { echo "ERROR: $PRESEED$ISO not found"; exit 3; }
-[[ "$TIMEOUT" =~ ^[0-9]+$ && "$DISK" =~ ^[0-9]+$ && "$DIST" =~ ^[a-z]+$ ]] || { echo "ERROR: bad --timeout/--disk/--dist"; exit 3; }
-need="qemu-system-x86_64 qemu-img curl cpio gzip sha256sum"
+need="qemu-system-x86_64 qemu-img curl cpio gzip sha256sum python3"
 [ -n "$ISO" ] && need="$need bsdtar"
 for c in $need; do command -v "$c" >/dev/null || { echo "ERROR: $c missing"; exit 3; }; done
 
@@ -66,11 +95,7 @@ LOG_ARGS="log_host=10.0.2.2 log_port=$LOGPORT DEBCONF_DEBUG=5"
 # 1. Installer kernel + initrd (+ kernel command line)
 # -----------------------------------------------------------------------------
 EXTRA=()
-if [ -n "$PRESEED" ]; then
-    # syntax first: cheap, catches malformed lines (format only, not the questions)
-    if command -v debconf-set-selections >/dev/null; then
-        debconf-set-selections -c "$PRESEED" || { echo "FAIL: debconf-set-selections -c"; exit 1; }
-    fi
+if [ -z "$ISO" ]; then
     C="${XDG_CACHE_HOME:-$HOME/.cache}/debian-preseed-validator/netboot-$DIST"
     U="https://deb.debian.org/debian/dists/$DIST/main/installer-amd64/current/images"
     mkdir -p "$C"
@@ -88,12 +113,7 @@ if [ -n "$PRESEED" ]; then
     done
     mv -f "$C/SHA256SUMS.new" "$C/SHA256SUMS"
     KERNEL="$C/linux"
-    # initrd preseeding: d-i loads /preseed.cfg from the initrd by itself. The kernel
-    # unpacks concatenated cpio archives, so appending one is enough
-    cp "$C/initrd.gz" "$W/initrd.gz"
-    mkdir -p "$W/inject" && cp "$PRESEED" "$W/inject/preseed.cfg"
-    (cd "$W/inject" && echo preseed.cfg | cpio -H newc -o --quiet | gzip) >> "$W/initrd.gz"
-    INITRD="$W/initrd.gz"
+    INITRD="$C/initrd.gz"
     APPEND="vga=788 $USER_ARGS $LOG_ARGS --- quiet"     # Debian netboot's default entry + logging
 else
     # live-build ISO: installer in install/, boot entry "installstart" in isolinux/install.cfg
@@ -108,16 +128,42 @@ else
         *" --- "*) APPEND="${orig%% --- *} $USER_ARGS $LOG_ARGS --- ${orig#* --- }" ;;
         *) APPEND="$orig $USER_ARGS $LOG_ARGS" ;;
     esac
-    EXTRA=(-cdrom "$ISO")
+    if [ "$MEDIA" = cdrom ]; then EXTRA=(-cdrom "$ISO")
+    else EXTRA=(-drive "if=none,id=stick,format=raw,readonly=on,file=$ISO" -device qemu-xhci -device usb-storage,drive=stick,removable=on)
+    fi
+fi
+if [ -n "$PRESEED" ]; then
+    # syntax first: cheap, catches malformed lines (format only, not the questions)
+    if command -v debconf-set-selections >/dev/null; then
+        debconf-set-selections -c "$PRESEED" || { echo "FAIL: debconf-set-selections -c"; exit 1; }
+    fi
+    # initrd preseeding: d-i loads /preseed.cfg from the initrd by itself. The kernel unpacks
+    # concatenated cpio archives in order, so an appended /preseed.cfg replaces the ISO's own
+    cat "$INITRD" > "$W/initrd.gz"            # not cp: files extracted from an ISO are read-only
+    mkdir -p "$W/inject" && cp "$PRESEED" "$W/inject/preseed.cfg"
+    (cd "$W/inject" && echo preseed.cfg | cpio -H newc -o --quiet | gzip) >> "$W/initrd.gz"
+    INITRD="$W/initrd.gz"
 fi
 
 # -----------------------------------------------------------------------------
 # 2. Unattended install
 # -----------------------------------------------------------------------------
-qemu-img create -q -f qcow2 "$W/disk.qcow2" "${DISK}G"
-VM=(qemu-system-x86_64 "${ACCEL[@]}" -m 2048 -smp 2 -display none -monitor none -no-reboot
-    -drive "file=$W/disk.qcow2,if=virtio,format=qcow2")
-echo "install: $( [ -n "$PRESEED" ] && echo "netboot $DIST + $PRESEED" || echo "$ISO" ) (timeout ${TIMEOUT} min)"
+VM=(qemu-system-x86_64 "${ACCEL[@]}" -m 2048 -smp 2 -display none -monitor none -no-reboot)
+[ "$BUS" = sata ] && VM+=(-device ahci,id=ahci)
+for i in $(seq 1 "$DISKS"); do
+    qemu-img create -q -f qcow2 "$W/disk$i.qcow2" "${DISK}G"
+    case "$BUS" in
+        virtio) VM+=(-drive "file=$W/disk$i.qcow2,if=virtio,format=qcow2") ;;
+        sata) VM+=(-drive "id=d$i,file=$W/disk$i.qcow2,if=none,format=qcow2" -device "ide-hd,drive=d$i,bus=ahci.$((i - 1))") ;;
+        nvme) VM+=(-drive "id=d$i,file=$W/disk$i.qcow2,if=none,format=qcow2" -device "nvme,serial=disk$i,drive=d$i") ;;
+    esac
+done
+if [ "$UEFI" = 1 ]; then
+    cp "$OVMF_VARS" "$W/efivars.fd"          # the installer's boot entry lives here, kept for the 1st boot
+    VM+=(-drive "if=pflash,format=raw,readonly=on,file=$OVMF_CODE" -drive "if=pflash,format=raw,file=$W/efivars.fd")
+fi
+what="${ISO:-netboot $DIST}${PRESEED:+ + $PRESEED}"
+echo "install: $what ($([ "$UEFI" = 1 ] && echo UEFI || echo BIOS), $DISKS x $BUS disk${ISO:+, ISO as $MEDIA}) (timeout ${TIMEOUT} min)"
 echo "  boot options: $APPEND"
 echo "  follow it: tail -f $W/installer.log"
 python3 -c '
@@ -163,13 +209,28 @@ how=
 for _ in $(seq 1 100); do                      # ~5 min
     sleep 3
     kill -0 $QPID 2>/dev/null || break
-    if grep -aq 'login:' "$W/serial-boot.log" 2>/dev/null; then how="login prompt on the serial console"; break; fi
+    if [ -z "$SSH_USER" ] && grep -aq 'login:' "$W/serial-boot.log" 2>/dev/null; then
+        how="login prompt on the serial console"; break
+    fi
     banner=$(timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$PORT && head -c 7 <&3" 2>/dev/null || true)
     if [ "$banner" = "SSH-2.0" ]; then how="SSH banner on port 22"; break; fi
 done
+ansible=
+if [ -n "$how" ] && [ -n "$SSH_USER" ]; then
+    # throwaway VM: its host key is new on every run, so it is not checked or remembered
+    ansible=$(ssh -n -q -i "$SSH_KEY" -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=no \
+        -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 "$SSH_USER@127.0.0.1" \
+        'sudo -n true && echo "sudo ok" && python3 -c "import sys; print(\"python\", sys.version.split()[0])"' 2>&1 \
+        | tr '\n' ' ') || ansible="FAILED: $ansible"
+fi
 kill $QPID 2>/dev/null || true
 wait $QPID 2>/dev/null || true
 trap - EXIT
+if [ -n "$SSH_USER" ] && [[ -z "$ansible" || "$ansible" == FAILED* ]]; then
+    echo "FAIL: ssh $SSH_USER with the key: ${ansible:-no SSH banner}"
+    echo "work dir: $W"
+    exit 2
+fi
 if [ -z "$how" ]; then
     echo "FAIL: no SSH banner (or serial login prompt) in ~5 min: did the system boot, is openssh-server installed?"
     echo "---- last lines of the boot serial console ----"
@@ -178,5 +239,6 @@ if [ -z "$how" ]; then
     exit 2
 fi
 echo "boot ok: $how"
-[ "$KEEP" = 1 ] || rm -f "$W/disk.qcow2"
+[ -z "$ansible" ] || echo "ansible ok: ssh $SSH_USER with the key, $ansible"
+[ "$KEEP" = 1 ] || rm -f "$W"/disk*.qcow2
 echo "PASS  (work dir: $W)"

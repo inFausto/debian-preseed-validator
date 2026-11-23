@@ -12,6 +12,7 @@ the same "every assumption checked" rule the build script follows.
 
     python3 validator/generator.py PROFILE.json OUT_DIR    # stage + tools/check.sh
     python3 validator/generator.py --default > profile.json
+    python3 validator/generator.py --preseed PROFILE.json > preseed.cfg   # only the preseed
 """
 import copy
 import difflib
@@ -67,9 +68,11 @@ def default_profile():
         "profile_name": "debian",
         "system": {"locale": "it_IT", "keyboard": "it", "timezone": "Europe/Rome",
                    "hostname": "debian", "domain": "lan"},
-        # user "" = no user; lock_root = no root password, the user gets sudo
-        "accounts": {"root_password": "", "lock_root": False, "user": "", "password": ""},
-        "services": {"ssh": True, "ssh_password_auth": True, "ssh_keys": "", "auto_updates": False},
+        # user "" = no user; lock_root = no root password (the user always gets sudo then)
+        "accounts": {"root_password": "", "lock_root": False, "user": "", "password": "", "user_sudo": True},
+        # ansible = ready for Ansible: python3, key login, passwordless sudo for the user
+        "services": {"ssh": True, "ssh_password_auth": True, "ssh_keys": "", "auto_updates": False,
+                     "ansible": False},
         "packages": {"extra": []},
         "install": {"partitioning": "atomic", "after_install": "poweroff"},
     }
@@ -142,6 +145,16 @@ def validate(profile):
             E("services.ssh_keys", f"line {i + 1}: does not look like an SSH public key")
     if sv["ssh"] and not sv["ssh_password_auth"] and not sv["ssh_keys"].strip():
         E("services.ssh_keys", "without SSH passwords you need at least one key, or you will be locked out")
+    if sv["ansible"]:
+        if not acc["user"]:
+            E("accounts.user", "Ansible: a user is needed (Ansible logs in as the user and uses sudo)")
+        elif not (acc["user_sudo"] or acc["lock_root"]):
+            E("accounts.user_sudo", "Ansible: the user needs sudo")
+        if not sv["ssh"]:
+            E("services.ssh", "Ansible: SSH is needed")
+        if not sv["ssh_keys"].strip():
+            E("services.ssh_keys", "Ansible: at least one SSH key is needed")
+        W("services.ansible", "Ansible: the user gets sudo WITHOUT a password (needed for unattended runs)")
     if sv["ssh"] and not acc["user"] and not sv["ssh_keys"].strip():
         W("services.ssh", "no user and no SSH keys: Debian refuses root password logins over SSH")
     return {"errors": err, "warnings": warn}
@@ -207,6 +220,7 @@ def gen_preseed(text, p):
                         f"d-i passwd/user-fullname string {acc['user']}\n"
                         f"d-i passwd/username string {acc['user']}\n"
                         f"d-i passwd/user-password-crypted password {hash_password(acc['password'])}", W)
+    user_sudo = acc["user"] and acc["user_sudo"] and not acc["lock_root"]   # lock_root: d-i adds it itself
     if p["install"]["after_install"] == "reboot":
         text = sub_once(text, r"^d-i debian-installer/exit/poweroff boolean true$",
                         "d-i debian-installer/exit/poweroff boolean false", W)
@@ -216,6 +230,8 @@ def gen_preseed(text, p):
     # /etc/default/locale with a link to it at every boot. d-i in "live" mode leaves it
     # at C.UTF-8 (seen in a VM install): set it explicitly
     late = [f"in-target sh -c 'echo LANG={loc} > /etc/locale.conf'"]
+    if user_sudo:
+        late.append(f"in-target usermod -aG sudo {acc['user']}")
     if not p["services"]["ssh"]:
         text = replace_once(text, "in-target sh -c 'systemctl enable ssh || systemctl enable ssh.socket || true'; \\",
                             "in-target sh -c 'systemctl disable ssh ssh.socket || true'; \\", W)
@@ -235,7 +251,8 @@ def stage_files(p):
     files, modes = {}, {}
     sv = p["services"]
     files[PRESEED] = gen_preseed(read_repo(PRESEED), p)
-    extra = list(p["packages"]["extra"]) + (["unattended-upgrades"] if sv["auto_updates"] else [])
+    extra = list(p["packages"]["extra"]) + (["unattended-upgrades"] if sv["auto_updates"] else []) \
+        + (["python3"] if sv["ansible"] else [])
     pl = read_repo(PACKAGES)
     if extra:
         pl += "# profile: extra packages\n" + "".join(x + "\n" for x in extra)
@@ -250,6 +267,12 @@ def stage_files(p):
     if sv["ssh"] and not sv["ssh_password_auth"]:
         files["rootfs/etc/ssh/sshd_config.d/10-keys-only.conf"] = \
             "# key-only SSH login\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n"
+    if sv["ansible"]:
+        user, s = p["accounts"]["user"], p["system"]
+        files["rootfs/etc/sudoers.d/90-ansible"] = f"# Ansible become without a password\n{user} ALL=(ALL) NOPASSWD:ALL\n"
+        modes["rootfs/etc/sudoers.d/90-ansible"] = 0o440
+        files["ansible-inventory.ini"] = (f"[debian]\n{s['hostname']} ansible_host={s['hostname']}.{s['domain']} "
+                                          f"ansible_user={user} ansible_python_interpreter=/usr/bin/python3\n")
     if sv["auto_updates"]:
         files["rootfs/etc/apt/apt.conf.d/20auto-upgrades"] = \
             'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n'
@@ -325,6 +348,15 @@ def preview(profile):
 
 
 def main(argv):
+    if argv[1:2] == ["--preseed"] and len(argv) == 3:
+        with open(argv[2]) as f:
+            profile = json.load(f)
+        v = validate(profile)
+        if v["errors"]:
+            print("ERROR: " + "; ".join(f"{e['field']}: {e['msg']}" for e in v["errors"]), file=sys.stderr)
+            return 1
+        sys.stdout.write(gen_preseed(read_repo(PRESEED), normalize(profile)))
+        return 0
     if argv[1:2] == ["--default"]:
         json.dump(default_profile(), sys.stdout, indent=2, ensure_ascii=False)
         print()

@@ -21,11 +21,12 @@ a VM harness proves any preseed with a real install. The test matrix is not writ
 ## Roadmap
 
 1. ~~VM test harness~~: `tools/test-install.sh` (any preseed via netboot, or a built ISO). Both modes
-   pass on trixie with KVM; UEFI (OVMF) still to add.
-2. Test matrix: disks (one/two, plain/LVM/crypto), BIOS/UEFI, disk types, locales, network/no network.
+   pass on trixie with KVM, BIOS and UEFI.
+2. ~~Test matrix~~: `tools/test-matrix.sh` + `tests/matrix.tsv`. Still to add: LVM/crypto, no network.
 3. Generate only tested combinations.
 4. Scheduled re-runs on every Debian point release.
-5. CLI, then MCP server.
+5. `--playbook` in the harness: run an Ansible playbook on the fresh VM, twice (second run `changed=0`).
+6. CLI, then MCP server.
 
 ## Testing a preseed in a VM
 
@@ -44,6 +45,26 @@ is sent to the harness. Extra boot options are opt-in with `--boot-args`.
 PASS means the install finished by itself and the installed disk answered with an SSH banner (or a
 serial login prompt). On a timeout it prints the pending debconf question and the end of the installer log.
 Needs QEMU (KVM recommended), curl, cpio, gzip, python3, and bsdtar for `--iso`. Logs go to `out/test/`.
+
+More options: `--uefi` (OVMF), `--disks N`, `--disk-bus virtio|sata|nvme`, and `--iso X --preseed P`
+(the ISO's own installer with another preseed, to test preseed-level options without a rebuild).
+`--ssh USER --key FILE` logs in after the boot and checks what Ansible needs: passwordless sudo, python3.
+
+## Test matrix
+
+```sh
+tools/test-matrix.sh --iso BASE.iso --profile BASE.json [--ssh USER --key FILE] [-j 3]
+```
+
+Runs every case of `tests/matrix.tsv` (profile overrides + harness options) as a real install on the base ISO
+and writes `out/matrix/<timestamp>/results.md`. Latest run: `tests/matrix-results.md` (11/11 PASS). Only preseed-level options can vary per case: packages and files
+added to the system come from the base ISO.
+
+## Ansible
+
+The profile option "Ready for Ansible" adds python3, gives the user passwordless sudo, requires an SSH key
+and writes `ansible-inventory.ini` into the generated tree. Ansible takes over after the install;
+the harness check above proves the machine is reachable and ready for it.
 
 ## Running the current web app
 

@@ -61,6 +61,7 @@
       <h2>User</h2>
       <div class="grid">
         <label class="field"><span>Username</span><input data-bind="accounts.user" autocomplete="off"><small>Empty = no user.</small></label>
+        <label class="check" data-if="accounts.user"><input type="checkbox" data-bind="accounts.user_sudo"><span>Administrator (sudo)<small>Always on when root has no password.</small></span></label>
         <label class="field" data-if="accounts.user"><span>Password</span>
           <div class="pw"><input type="password" data-bind="accounts.password" autocomplete="new-password">
           <button class="btn small" type="button" data-gen="accounts.password">Generate</button>
@@ -76,6 +77,7 @@
         <label class="check"><input type="checkbox" data-bind="services.ssh"><span>SSH<small>port 22</small></span></label>
         <label class="check" data-if="services.ssh"><input type="checkbox" data-bind="services.ssh_password_auth"><span>SSH password login<small>Off = keys only</small></span></label>
       </div>
+      <label class="check"><input type="checkbox" data-bind="services.ansible"><span>Ready for Ansible<small>python3, key login, passwordless sudo for the user; inventory file in the tree</small></span></label>
       <label class="field wide"><span>Authorized SSH keys</span>
         <textarea data-bind="services.ssh_keys" rows="3" placeholder="ssh-ed25519 AAAA... you@pc" spellcheck="false"></textarea>
         <small>Copied to ~/.ssh/authorized_keys of root and of the user.</small></label>

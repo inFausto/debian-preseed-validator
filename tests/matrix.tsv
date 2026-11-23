@@ -1,0 +1,13 @@
+# Test matrix: one install per line, on the base ISO (tools/test-matrix.sh).
+# name<TAB>profile overrides (JSON, merged over the base profile)<TAB>test-install.sh options
+bios	{}
+uefi	{}	--uefi
+sata	{}	--disk-bus sata
+nvme-uefi	{}	--uefi --disk-bus nvme
+part-home	{"install": {"partitioning": "home"}}
+part-multi-uefi	{"install": {"partitioning": "multi"}}	--uefi
+two-disks	{}	--disks 2
+lock-root	{"accounts": {"lock_root": true, "root_password": ""}}
+en-us-reboot	{"system": {"locale": "en_US", "keyboard": "us", "timezone": "America/New_York"}, "install": {"after_install": "reboot"}}
+de-uefi	{"system": {"locale": "de_DE", "keyboard": "de", "timezone": "Europe/Berlin"}}	--uefi
+bios-cdrom	{}	--media cdrom
