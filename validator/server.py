@@ -33,7 +33,7 @@ from urllib.parse import parse_qs, urlparse
 import generator as g
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STATIC = os.path.join(HERE, "static")
+STATIC = os.path.realpath(os.path.join(HERE, "static"))   # compared with realpath() below
 OUT = os.environ.get("PRESEED_VALIDATOR_DATA") or os.path.join(g.REPO, "out", "preseed-validator")
 JOB_RE = re.compile(r"^[0-9]{8}-[0-9]{6}-[a-f0-9]{6}$")
 CT = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -301,9 +301,12 @@ class Handler(BaseHTTPRequestHandler):
         if not (self.headers.get("Content-Type") or "").startswith("application/json"):
             raise ValueError("Content-Type application/json required")
         n = int(self.headers.get("Content-Length") or 0)
-        if n > 2 * 1024 * 1024:
-            raise ValueError("request too large")
-        return json.loads(self.rfile.read(n) or b"{}")
+        if not 0 <= n <= 2 * 1024 * 1024:
+            raise ValueError("bad Content-Length or request too large")
+        data = json.loads(self.rfile.read(n) or b"{}")
+        if not isinstance(data, dict):
+            raise ValueError("JSON object required")
+        return data
 
     # -- routes
     def do_GET(self):
@@ -372,7 +375,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(422, {"error": str(e)})
         except (KeyError, FileNotFoundError):
             return self.send(404, {"error": "job not found"})
-        except ValueError as e:
+        except (ValueError, TypeError, AttributeError) as e:     # also a profile with wrong value types (preview)
             return self.send(400, {"error": str(e)})
 
     def static(self, rel):

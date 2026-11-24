@@ -110,8 +110,29 @@ RE_PKG = re.compile(r"^[a-z0-9][a-z0-9+.-]+\Z")
 RE_NAME = re.compile(r"^[A-Za-z0-9._-]{1,40}\Z")
 
 
+JSON_TYPE = {str: "text", bool: "true or false", list: "a list", dict: "an object"}
+
+
+def type_errors(p, d, path=""):
+    """Every value has the default profile's type: null, 5 or "false" (truthy) would crash or mislead later."""
+    out = []
+    for k, dv in d.items():
+        v, f = p[k], path + k
+        if isinstance(dv, dict) and isinstance(v, dict):
+            out += type_errors(v, dv, f + ".")
+        elif isinstance(dv, list) and isinstance(v, str):
+            continue                                    # packages.extra as "vim curl": normalize splits it
+        elif type(v) is not type(dv) or (isinstance(v, list) and not all(isinstance(x, str) for x in v)):
+            out.append({"field": f, "msg": f"must be {JSON_TYPE[type(dv)]}"})
+    return out
+
+
 def validate(profile, strict=False):
     """strict: an option value no passing install test covers is an error, not a warning."""
+    bad = [{"field": "profile", "msg": "must be a JSON object"}] if not isinstance(profile, dict) \
+        else type_errors(merge(default_profile(), profile), default_profile())
+    if bad:
+        return {"errors": bad, "warnings": [], "coverage": {"tested": False}}
     p = normalize(profile)
     err, warn = [], []
     E = lambda f, m: err.append({"field": f, "msg": m})

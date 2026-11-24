@@ -184,6 +184,14 @@ class Coverage(unittest.TestCase):
             self.assertIn(field, [e["field"] for e in g.validate(p)["errors"]], field)
         self.assertIn("packages.extra", [e["field"] for e in g.validate(profile(packages__extra=["vim\n"]))["errors"]])
 
+    def test_wrong_types_are_errors_not_crashes(self):
+        for p, field in ((profile(system__hostname=None), "system.hostname"),
+                         (profile(accounts__lock_root="false"), "accounts.lock_root"),
+                         (profile(packages__extra=["vim", 5]), "packages.extra"),
+                         (dict(profile(), system="x"), "system"), ([], "profile")):
+            self.assertEqual([e["field"] for e in g.validate(p)["errors"]], [field])
+        self.assertEqual(g.validate(profile(packages__extra="vim curl"))["errors"], [])
+
     def test_strict_turns_warnings_into_errors(self):
         p = profile(system__locale="fr_FR")
         loose, strict = g.validate(p), g.validate(p, strict=True)
