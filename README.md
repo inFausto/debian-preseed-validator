@@ -8,27 +8,22 @@ server and a web app.
 
 ## Status
 
-Early. A web app and generator turn a profile into a preseed and build an unattended installer ISO;
-a VM harness proves any preseed with a real install. The test matrix is not written yet.
+v1.0: every option the generator offers is checked against real unattended installs (`tests/matrix-results.md`:
+BIOS and UEFI, virtio/SATA/NVMe, USB and CD, online and offline, LVM, an Ansible playbook run twice).
+CI re-runs the whole matrix weekly and whenever Debian publishes a new trixie installer.
 
 | Part | Where |
 |---|---|
-| Profile validation | `validator/generator.py` (`validate`) |
+| CLI | `bin/preseed-validator` |
+| Profile validation, install-tested coverage | `validator/generator.py` (`validate`, `coverage`) |
 | Preseed generation | `validator/generator.py` (`gen_preseed`) |
-| ISO build (live-build in a throwaway `debian:trixie` container) | `validator/server.py`, `build/amd64/build-iso.sh` |
+| ISO build (live-build in a throwaway `debian:trixie` container) | `tools/build-profile-iso.sh`, `build/amd64/build-iso.sh` |
 | Files added to the installed system | `rootfs/` (networkd DHCP, per-machine SSH host keys) |
-| Tests | `validator/test_generator.py` |
+| VM harness, test matrix | `tools/test-install.sh`, `tools/test-matrix.sh`, `tools/ci-matrix.sh`, `tests/` |
+| GitHub Action, MCP server, web app | `action.yml`, `validator/mcp_server.py`, `validator/server.py` |
+| Tests | `validator/test_generator.py` (`make check`) |
 
-## Roadmap
-
-1. ~~VM test harness~~: `tools/test-install.sh` (any preseed via netboot, or a built ISO). Both modes
-   pass on trixie with KVM, BIOS and UEFI.
-2. ~~Test matrix~~: `tools/test-matrix.sh` + `tests/matrix.tsv` (LVM, offline, no SSH included). Still to add: crypto.
-3. ~~Generate only tested combinations~~: coverage check against `tests/matrix-results.json`, `--strict`.
-4. ~~Scheduled re-runs on every Debian point release~~: `.github/workflows/matrix.yml`.
-5. ~~`--playbook`~~ in the harness: run an Ansible playbook on the fresh VM, twice (second run `changed=0`).
-6. ~~CLI~~ (`bin/preseed-validator`) and GitHub Action (`action.yml`).
-7. ~~MCP server~~ (`bin/preseed-validator mcp`).
+Not covered yet: encrypted disks, Debian releases other than 13 trixie, architectures other than amd64.
 
 ## CLI
 
@@ -52,7 +47,7 @@ jobs:
     runs-on: ubuntu-24.04          # needs /dev/kvm: GitHub's Linux runners have it
     steps:
       - uses: actions/checkout@v4
-      - uses: inFausto/debian-preseed-validator@main
+      - uses: inFausto/debian-preseed-validator@v1
         with:
           preseed: preseed.cfg      # netboot install; or profile: profile.json (check, build the ISO, install it)
           # strict: "true"          # profile: refuse option values no passing install test covers
@@ -87,7 +82,7 @@ Any `preseed.cfg` (netboot installer, the file injected into its initrd) or an I
 
 ```sh
 tools/test-install.sh --preseed path/to/preseed.cfg   # Debian trixie netboot, --dist to change
-tools/test-install.sh --iso out/amd64/debian-preseed-0.1.0-amd64.iso
+tools/test-install.sh --iso out/amd64/debian-preseed-1.0.0-amd64.iso
 ```
 
 The installer boots exactly as from a USB stick: same boot options, normal screen console. No serial
@@ -153,10 +148,11 @@ and the second must report `changed=0`, so the playbook is proven safe to re-run
 from this preseed. `tests/playbooks/` has one playbook that must pass and one that must fail this check.
 `tools/test-matrix.sh` passes `--playbook` to every case.
 
-## Running the current web app
+## Web app
 
 ```sh
-sudo python3 validator/server.py   # -> http://localhost:8765
+bin/preseed-validator web          # -> http://localhost:8765; ISO builds from the browser need root or passwordless sudo
+docker compose up -d               # or in a container, see compose.yaml
 make check                         # syntax, tests
 ```
 
