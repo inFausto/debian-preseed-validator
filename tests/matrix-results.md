@@ -13,7 +13,7 @@ User `tester`, SSH with keys only; `tests/playbooks/example.yml` run twice, the 
 | bios | — | PASS | ~5 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
 | uefi | --uefi | PASS | ~6 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
 | sata | --disk-bus sata | PASS | ~6 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
-| nvme-uefi | --uefi --disk-bus nvme | PASS | ~6 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
+| nvme-uefi | --uefi --disk-bus nvme | PASS | ~5 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
 | part-home | — | PASS | ~5 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
 | part-multi-uefi | --uefi | PASS | ~6 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
 | two-disks | --disks 2 | PASS | ~5 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
@@ -21,7 +21,7 @@ User `tester`, SSH with keys only; `tests/playbooks/example.yml` run twice, the 
 | en-us-reboot | — | PASS | ~5 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
 | de-uefi | --uefi | PASS | ~6 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
 | bios-cdrom | --media cdrom | PASS | ~5 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
-| lvm | — | PASS | ~6 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
+| lvm | — | PASS | ~5 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
 | lvm-multi-uefi | --uefi --disk-bus nvme | PASS | ~6 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
 | offline | --no-network | PASS | ~6 min | SSH banner on port 22; ssh tester with the key, sudo ok python 3.13.5; ok=4 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
 | ssh-off | --serial-target --no-ansible | PASS | ~5 min | login prompt on the serial console |
@@ -34,13 +34,13 @@ Default profile: root only, no Ansible, automatic updates. Checked by the SSH ba
 
 | case | options | result | install | detail |
 |---|---|---|---|---|
-| plain-bios | — | PASS | ~5 min | SSH banner on port 22 |
+| plain-bios | — | PASS | ~6 min | SSH banner on port 22 |
 | plain-uefi | --uefi | PASS | ~6 min | SSH banner on port 22 |
 | user-no-sudo | — | PASS | ~6 min | SSH banner on port 22 |
 | fr | — | PASS | ~6 min | SSH banner on port 22 |
 | es-uefi | --uefi | PASS | ~6 min | SSH banner on port 22 |
-| pt | — | PASS | ~6 min | SSH banner on port 22 |
-| pt-br | — | PASS | ~5 min | SSH banner on port 22 |
+| pt | — | PASS | ~5 min | SSH banner on port 22 |
+| pt-br | — | PASS | ~6 min | SSH banner on port 22 |
 | nl-uefi | --uefi | PASS | ~6 min | SSH banner on port 22 |
-| pl | — | PASS | ~6 min | SSH banner on port 22 |
+| pl | — | PASS | ~5 min | SSH banner on port 22 |
 | en-gb | — | PASS | ~5 min | SSH banner on port 22 |
