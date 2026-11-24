@@ -10,6 +10,7 @@
 #   preseed-validator test OPTIONS                   install in a VM: tools/test-install.sh (--help)
 #   preseed-validator matrix OPTIONS                 every case of a matrix: tools/test-matrix.sh (--help)
 #   preseed-validator web [--host H] [--port P]      the web app (http://localhost:8765)
+#   preseed-validator mcp                            MCP server on stdio (validator/mcp_server.py)
 #
 # --strict: an option value no passing install test covers (tests/matrix-results.json) is an error.
 # =============================================================================
@@ -33,5 +34,6 @@ case "$cmd" in
     test)    exec "$REPO/tools/test-install.sh" "$@" ;;
     matrix)  exec "$REPO/tools/test-matrix.sh" "$@" ;;
     web)     exec python3 "$REPO/validator/server.py" "$@" ;;
+    mcp)     exec python3 "$REPO/validator/mcp_server.py" ;;
     *)       usage ;;
 esac

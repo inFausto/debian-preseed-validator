@@ -3,8 +3,8 @@
 Generate Debian 13 "trixie" installer preseeds from structured options, and prove they work by running a
 fully unattended install in a VM. Only option combinations that passed a real install are offered.
 
-Interfaces: a CLI (`bin/preseed-validator`: profile in, preseed + ISO out, VM test), a GitHub Action and a
-web app. Planned: a thin MCP server on top of the CLI.
+Interfaces: a CLI (`bin/preseed-validator`: profile in, preseed + ISO out, VM test), a GitHub Action, an MCP
+server and a web app.
 
 ## Status
 
@@ -28,7 +28,7 @@ a VM harness proves any preseed with a real install. The test matrix is not writ
 4. ~~Scheduled re-runs on every Debian point release~~: `.github/workflows/matrix.yml`.
 5. ~~`--playbook`~~ in the harness: run an Ansible playbook on the fresh VM, twice (second run `changed=0`).
 6. ~~CLI~~ (`bin/preseed-validator`) and GitHub Action (`action.yml`).
-7. MCP server.
+7. ~~MCP server~~ (`bin/preseed-validator mcp`).
 
 ## CLI
 
@@ -40,7 +40,7 @@ bin/preseed-validator iso [--strict] profile.json out/my   # -> out/my/iso/*.iso
 bin/preseed-validator test --iso out/my/iso/*.iso [--uefi ...]
 ```
 
-Also `tree` (only the generated build tree), `matrix` (`tools/test-matrix.sh`) and `web` (the web app).
+Also `tree` (only the generated build tree), `matrix` (`tools/test-matrix.sh`), `web` (the web app) and `mcp`.
 `bin/preseed-validator` with no arguments prints the full usage. Exit status 1 = invalid profile or failed
 install (`test` has its own codes, below).
 
@@ -61,6 +61,25 @@ jobs:
 
 On a failure the installer log, screenshot and serial logs are uploaded as an artifact. This repo's own `check`
 workflow uses the action for its netboot self-check.
+
+## MCP server
+
+```sh
+claude mcp add preseed-validator -- /path/to/debian-preseed-validator/bin/preseed-validator mcp
+```
+
+Stdio, standard library only. Tools: `default_profile`, `check_profile` (validation + install-tested coverage),
+`generate_preseed` (profile -> preseed.cfg) and `test_preseed` (a real install in a VM on the machine running the
+server: 5-40 minutes, needs QEMU/KVM; a generated preseed needs `iso`, an ISO built here). `test_preseed` takes
+typed options only (`uefi`, `disk_bus`, `disks`, `no_network`, `dist`, `timeout`): no free-form harness flags.
+For long installs, raise the client's tool timeout (Claude Code: `MCP_TOOL_TIMEOUT`, in ms).
+
+Any MCP client with stdio servers works; tested with Claude Code and OpenCode (a 4-minute `test_preseed` install
+included). OpenCode, `opencode.json`:
+
+```json
+{"mcp": {"preseed-validator": {"type": "local", "command": ["/path/to/bin/preseed-validator", "mcp"], "enabled": true}}}
+```
 
 ## Testing a preseed in a VM
 

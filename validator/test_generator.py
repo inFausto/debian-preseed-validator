@@ -215,5 +215,38 @@ class Cli(unittest.TestCase):
             g.load_results = orig
 
 
+class Mcp(unittest.TestCase):
+    def call(self, name, **args):
+        import mcp_server
+        r = mcp_server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                               "params": {"name": name, "arguments": args}})
+        return r["result"]["isError"], r["result"]["content"][0]["text"]
+
+    def test_protocol(self):
+        import mcp_server
+        init = mcp_server.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                  "params": {"protocolVersion": "2025-06-18"}})
+        self.assertEqual(init["result"]["protocolVersion"], "2025-06-18")
+        self.assertIsNone(mcp_server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}))
+        names = [t["name"] for t in mcp_server.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+                 ["result"]["tools"]]
+        self.assertEqual(names, ["default_profile", "check_profile", "generate_preseed", "test_preseed"])
+        self.assertEqual(mcp_server.handle({"jsonrpc": "2.0", "id": 3, "method": "nope"})["error"]["code"], -32601)
+
+    def test_tools(self):
+        err, out = self.call("default_profile")
+        self.assertFalse(err)
+        self.assertEqual(json.loads(out), g.default_profile())
+        err, out = self.call("check_profile", profile=profile(accounts__root_password=""))
+        self.assertTrue(err)
+        self.assertIn("accounts.root_password", out)
+        err, out = self.call("generate_preseed", profile=profile())
+        self.assertFalse(err)
+        self.assertRegex(out, r"d-i passwd/root-password-crypted password \$6\$")
+        self.assertNotIn("CHANGE_ME", out)
+        self.assertTrue(self.call("generate_preseed", profile="not a profile")[0])
+        self.assertTrue(self.call("check_profile")[0])   # missing argument: a tool error, not a crash
+
+
 if __name__ == "__main__":
     unittest.main()
