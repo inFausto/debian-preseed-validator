@@ -82,21 +82,6 @@ def detect_engine():
 
 ENGINE = None
 
-BUILD_SH = r"""set -e
-export DEBIAN_FRONTEND=noninteractive
-echo "== builder: installing live-build"
-apt-get update -qq
-apt-get install -y -qq live-build >/dev/null
-mkdir -p /build && cd /build
-rc=0
-bash /src/build/amd64/build-iso.sh || rc=$?
-cp debian-preseed-*-amd64.iso /out/ 2>/dev/null || true
-chown {uid}:{gid} /out/*.iso 2>/dev/null || true
-echo "exit=$rc"
-exit $rc
-"""
-
-
 LOCAL_SH = r"""set -e
 WORK={work}
 mkdir -p "$WORK" && cd "$WORK"
@@ -117,13 +102,8 @@ def build_command(job, manual=False):
         q = shlex.quote
         return ["bash", "-c", LOCAL_SH.format(work=q(os.path.join(job["dir"], "work")), tree=q(tree), iso=q(iso))]
     prefix = ["sudo"] if manual and not ENGINE["root"] else ENGINE["prefix"]
-    return prefix + [ENGINE["engine"] or "podman", "run", "--rm", "--privileged", "--network=host",
-                     "--name", f"preseed-validator-{job['id']}",
-                     "-v", f"{tree}:/src:ro,Z", "-v", f"{iso}:/out:Z",
-                     "docker.io/library/debian:trixie", "bash", "-c",
-                     # under `sudo python3 server.py` the ISO goes to the user who ran sudo
-                     BUILD_SH.format(uid=os.environ.get("SUDO_UID", os.getuid()),
-                                     gid=os.environ.get("SUDO_GID", os.getgid()))]
+    return ["env", "ENGINE=" + " ".join(prefix + [ENGINE["engine"] or "podman"]), f"NAME=preseed-validator-{job['id']}",
+            os.path.join(g.REPO, "tools", "build-profile-iso.sh"), "--tree", tree, job["dir"]]
 
 
 def shell_command(job):
@@ -205,10 +185,13 @@ def start_build(jid):
             raise ValueError("this job already has an ISO")
         if any(j in PROCS for j in os.listdir(OUT)):
             raise ValueError("another build is running: one at a time")
-        log = open(job_path(jid, "build.log"), "w")
+        log = open(job_path(jid, "build.log"), "a")       # the build script appends to it too
         log.write("$ " + shell_command(job) + "\n\n")
         log.flush()
-        proc = subprocess.Popen(build_command(job), stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+        # build-profile-iso.sh logs the build itself and reads that log at the end (grep refuses a
+        # log that is also its output): only its errors go to the log
+        out = log if ENGINE["engine"] == "local" else subprocess.DEVNULL
+        proc = subprocess.Popen(build_command(job), stdout=out, stderr=log, stdin=subprocess.DEVNULL,
                                 start_new_session=True)
         PROCS[jid] = proc
         job.update(status="building", started=time.time())

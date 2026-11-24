@@ -67,7 +67,9 @@ Stdio, standard library only. Tools: `default_profile`, `check_profile` (validat
 `generate_preseed` (profile -> preseed.cfg) and `test_preseed` (a real install in a VM on the machine running the
 server: 5-40 minutes, needs QEMU/KVM; a generated preseed needs `iso`, an ISO built here). `test_preseed` takes
 typed options only (`uefi`, `disk_bus`, `disks`, `no_network`, `dist`, `timeout`): no free-form harness flags.
-For long installs, raise the client's tool timeout (Claude Code: `MCP_TOOL_TIMEOUT`, in ms).
+For long installs, raise the client's tool timeout (Claude Code: `MCP_TOOL_TIMEOUT`, in ms). An install
+runs in the background of the server: other calls are still answered, and cancelling the call (or closing the
+client) stops the VM.
 
 Any MCP client with stdio servers works; tested with Claude Code and OpenCode (a 4-minute `test_preseed` install
 included). OpenCode, `opencode.json`:

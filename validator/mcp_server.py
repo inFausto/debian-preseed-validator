@@ -12,9 +12,11 @@ A thin layer over the generator and the VM harness, like bin/preseed-validator:
 """
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import generator as g  # noqa: E402
@@ -48,6 +50,9 @@ TOOLS = [
          "no_network": {"type": "boolean", "description": "Install without a network card"},
          "timeout": {"type": "integer", "minimum": 1, "maximum": 240, "description": "Minutes (default 40)"}}}},
 ]
+RUNNING = {}                    # request id -> Popen of a running test_preseed
+CANCELLED = set()
+OUT_LOCK = threading.Lock()
 EXIT = {0: "PASS", 1: "FAIL: install did not finish", 2: "FAIL: installed system did not boot",
         3: "ERROR: usage or missing tools", 4: "FAIL: playbook"}
 
@@ -56,7 +61,7 @@ def text(s, error=False):
     return {"content": [{"type": "text", "text": s}], "isError": error}
 
 
-def test_preseed(a):
+def test_preseed(a, mid=None):
     # typed options only: no free-form harness flags (e.g. --playbook runs Ansible on this host)
     opts = []
     for key, flag in (("iso", "--iso"), ("dist", "--dist"), ("disk_bus", "--disk-bus"),
@@ -67,13 +72,29 @@ def test_preseed(a):
     with tempfile.NamedTemporaryFile("w", suffix=".cfg") as f:
         f.write(a["preseed"])
         f.flush()
-        r = subprocess.run([os.path.join(g.REPO, "tools", "test-install.sh"), "--preseed", f.name, *opts],
-                           stdin=subprocess.DEVNULL, capture_output=True, text=True)
-    out = "\n".join((r.stdout + r.stderr).splitlines()[-150:])
-    return text(f"{EXIT.get(r.returncode, f'exit {r.returncode}')}\n\n{out}", r.returncode != 0)
+        # own process group: a cancel kills the harness and its QEMU together
+        proc = subprocess.Popen([os.path.join(g.REPO, "tools", "test-install.sh"), "--preseed", f.name, *opts],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, start_new_session=True)
+        RUNNING[mid] = proc
+        if mid in CANCELLED:                  # cancelled before it started
+            kill(proc)
+        try:
+            output = proc.communicate()[0]
+        finally:
+            RUNNING.pop(mid, None)
+    out = "\n".join(output.splitlines()[-150:])
+    return text(f"{EXIT.get(proc.returncode, f'exit {proc.returncode}')}\n\n{out}", proc.returncode != 0)
 
 
-def call(name, a):
+def kill(proc):
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+
+
+def call(name, a, mid=None):
     if name == "default_profile":
         return text(json.dumps(g.default_profile(), indent=2, ensure_ascii=False))
     if name in ("check_profile", "generate_preseed"):
@@ -84,7 +105,7 @@ def call(name, a):
             return text("invalid profile:\n" + "\n".join(f"{e['field']}: {e['msg']}" for e in v["errors"]), True)
         return text(g.gen_preseed(g.read_repo(g.PRESEED), g.normalize(a["profile"])))
     if name == "test_preseed":
-        return test_preseed(a)
+        return test_preseed(a, mid)
     raise KeyError(name)
 
 
@@ -92,6 +113,11 @@ def handle(msg):
     """One JSON-RPC message -> the response, or None for a notification."""
     mid, method = msg.get("id"), msg.get("method")
     if mid is None:
+        if method == "notifications/cancelled":
+            rid = (msg.get("params") or {}).get("requestId")
+            CANCELLED.add(rid)
+            if rid in RUNNING:
+                kill(RUNNING[rid])
         return None
     if method == "initialize":
         result = {"protocolVersion": msg.get("params", {}).get("protocolVersion", "2025-06-18"),
@@ -106,12 +132,21 @@ def handle(msg):
         if p.get("name") not in {t["name"] for t in TOOLS}:
             return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": f"unknown tool {p.get('name')}"}}
         try:
-            result = call(p["name"], p.get("arguments") or {})
+            result = call(p["name"], p.get("arguments") or {}, mid)
         except (KeyError, TypeError, ValueError, AttributeError, g.GenError, OSError) as e:
             result = text(f"{type(e).__name__}: {e}", True)   # bad arguments: a tool error the model can read
     else:
         return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"method not found: {method}"}}
     return {"jsonrpc": "2.0", "id": mid, "result": result}
+
+
+def reply(msg):
+    resp = handle(msg)
+    if resp is None or resp.get("id") in CANCELLED:     # no answer to a cancelled request
+        return
+    with OUT_LOCK:
+        sys.stdout.write(json.dumps(resp) + "\n")
+        sys.stdout.flush()
 
 
 def main():
@@ -121,12 +156,19 @@ def main():
         try:
             msg = json.loads(line)
         except ValueError:
-            resp = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}
+            msg = None
+        if not isinstance(msg, dict):
+            with OUT_LOCK:
+                sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": None,
+                                             "error": {"code": -32700, "message": "parse error"}}) + "\n")
+                sys.stdout.flush()
+        elif msg.get("method") == "tools/call" and (msg.get("params") or {}).get("name") == "test_preseed":
+            # minutes long: in a thread, so pings, other calls and cancels are still answered
+            threading.Thread(target=reply, args=(msg,), daemon=True).start()
         else:
-            resp = handle(msg)
-        if resp is not None:
-            sys.stdout.write(json.dumps(resp) + "\n")
-            sys.stdout.flush()
+            reply(msg)
+    for proc in list(RUNNING.values()):      # client gone: no VM left behind
+        kill(proc)
 
 
 if __name__ == "__main__":

@@ -257,6 +257,36 @@ class Mcp(unittest.TestCase):
         self.assertTrue(self.call("generate_preseed", profile="not a profile")[0])
         self.assertTrue(self.call("check_profile")[0])   # missing argument: a tool error, not a crash
 
+    def test_cancel_kills_the_running_test(self):
+        import subprocess
+        import mcp_server
+        proc = subprocess.Popen(["sleep", "60"], start_new_session=True)
+        mcp_server.RUNNING[7] = proc
+        try:
+            mcp_server.handle({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 7}})
+            self.assertIsNotNone(proc.wait(5))
+            self.assertIn(7, mcp_server.CANCELLED)
+        finally:
+            mcp_server.RUNNING.pop(7, None)
+            proc.kill()
+
+
+class WebApp(unittest.TestCase):
+    """The web app starts privileged builds: its two guards must hold."""
+    def test_job_ids_cannot_leave_the_data_dir(self):
+        import server
+        for jid in ("../x", "20261124-152723-a7e612/../..", "", "20261124-152723-A7E612"):
+            self.assertRaises(KeyError, server.job_path, jid)
+        self.assertTrue(server.job_path("20261124-152723-a7e612").startswith(server.OUT))
+
+    def test_unknown_host_refused(self):   # DNS rebinding: a web site that resolves to 127.0.0.1
+        import server
+        h = server.Handler.__new__(server.Handler)
+        for host, ok in (("localhost:8765", True), ("127.0.0.1", True), ("[::1]:8765", True),
+                         ("evil.example:8765", False), ("", False)):
+            h.headers = {"Host": host}
+            self.assertEqual(h.host_ok(), ok, host)
+
 
 if __name__ == "__main__":
     unittest.main()
