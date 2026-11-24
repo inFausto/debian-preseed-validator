@@ -22,7 +22,7 @@ jobs:
       run: ${{ steps.id.outputs.run }}
       installer: ${{ steps.id.outputs.installer }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: id
         run: |
           id=$(curl -fsSL https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/SHA256SUMS | sha256sum | cut -c1-64)
@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -58,7 +58,7 @@ jobs:
         run: cat tests/matrix-results.md >> "$GITHUB_STEP_SUMMARY" || true
       - name: Logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: matrix
           path: |
