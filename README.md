@@ -3,7 +3,8 @@
 Generate Debian 13 "trixie" installer preseeds from structured options, and prove they work by running a
 fully unattended install in a VM. Only option combinations that passed a real install are offered.
 
-Planned interfaces: a CLI (`profile.json` in, preseed + ISO out) and a thin MCP server on top of it.
+Interfaces: a CLI (`bin/preseed-validator`: profile in, preseed + ISO out, VM test), a GitHub Action and a
+web app. Planned: a thin MCP server on top of the CLI.
 
 ## Status
 
@@ -26,7 +27,40 @@ a VM harness proves any preseed with a real install. The test matrix is not writ
 3. ~~Generate only tested combinations~~: coverage check against `tests/matrix-results.json`, `--strict`.
 4. ~~Scheduled re-runs on every Debian point release~~: `.github/workflows/matrix.yml`.
 5. ~~`--playbook`~~ in the harness: run an Ansible playbook on the fresh VM, twice (second run `changed=0`).
-6. CLI, then MCP server.
+6. ~~CLI~~ (`bin/preseed-validator`) and GitHub Action (`action.yml`).
+7. MCP server.
+
+## CLI
+
+```sh
+bin/preseed-validator default > profile.json          # the default profile, to edit
+bin/preseed-validator check [--strict] profile.json   # validate + install-tested coverage
+bin/preseed-validator preseed profile.json > preseed.cfg
+bin/preseed-validator iso [--strict] profile.json out/my   # -> out/my/iso/*.iso (~15 min)
+bin/preseed-validator test --iso out/my/iso/*.iso [--uefi ...]
+```
+
+Also `tree` (only the generated build tree), `matrix` (`tools/test-matrix.sh`) and `web` (the web app).
+`bin/preseed-validator` with no arguments prints the full usage. Exit status 1 = invalid profile or failed
+install (`test` has its own codes, below).
+
+## GitHub Action
+
+```yaml
+jobs:
+  preseed:
+    runs-on: ubuntu-24.04          # needs /dev/kvm: GitHub's Linux runners have it
+    steps:
+      - uses: actions/checkout@v4
+      - uses: inFausto/debian-preseed-validator@main
+        with:
+          preseed: preseed.cfg      # netboot install; or profile: profile.json (check, build the ISO, install it)
+          # strict: "true"          # profile: refuse option values no passing install test covers
+          # args: --uefi --timeout 30
+```
+
+On a failure the installer log, screenshot and serial logs are uploaded as an artifact. This repo's own `check`
+workflow uses the action for its netboot self-check.
 
 ## Testing a preseed in a VM
 

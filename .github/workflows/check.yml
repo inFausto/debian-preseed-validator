@@ -12,7 +12,7 @@ jobs:
       - name: Syntax and generator tests
         run: make check
 
-  # the harness proves itself: a known-good preseed must install and boot, BIOS and UEFI
+  # the harness and action.yml prove themselves: a known-good preseed must install and boot, BIOS and UEFI
   netboot:
     runs-on: ubuntu-24.04
     strategy:
@@ -21,23 +21,8 @@ jobs:
         firmware: [bios, uefi]
     steps:
       - uses: actions/checkout@v4
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Install QEMU and the Debian archive keyring
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf cpio gpgv debian-archive-keyring
-      - name: Install with tests/preseeds/netboot-minimal.cfg
-        run: tools/test-install.sh --preseed tests/preseeds/netboot-minimal.cfg --timeout 30 ${{ matrix.firmware == 'uefi' && '--uefi' || '' }}
-      - name: Logs
-        if: failure()
-        uses: actions/upload-artifact@v4
+      - name: Install with tests/preseeds/netboot-minimal.cfg (the repo's own action)
+        uses: ./
         with:
-          name: netboot-${{ matrix.firmware }}
-          path: |
-            out/test/*/installer.log
-            out/test/*/screen.png
-            out/test/*/serial-*.log
+          preseed: tests/preseeds/netboot-minimal.cfg
+          args: --timeout 30 ${{ matrix.firmware == 'uefi' && '--uefi' || '' }}

@@ -1,0 +1,71 @@
+name: Debian preseed validator
+description: Prove a Debian preseed (or a profile) with a real unattended install in a KVM virtual machine.
+# Give `preseed` (any preseed.cfg, Debian netboot installer) or `profile` (profile JSON: checked,
+# built into an ISO, the ISO installed). Linux runners only (needs /dev/kvm); a profile build runs
+# a privileged Docker container (~15 min) before the install.
+inputs:
+  preseed:
+    description: Path to a preseed.cfg to install with the Debian netboot installer
+    required: false
+  profile:
+    description: Path to a profile JSON (preseed-validator default) to check, build into an ISO and install
+    required: false
+  strict:
+    description: "Profile: refuse option values no passing install test covers (true/false)"
+    required: false
+    default: "false"
+  args:
+    description: "Extra tools/test-install.sh options, e.g. '--uefi --timeout 30'"
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Enable KVM
+      shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Install QEMU and the Debian archive keyring
+      shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf cpio gpgv \
+            debian-archive-keyring libarchive-tools $(case " $ARGS " in *" --playbook "*) echo ansible-core ;; esac)
+      env:
+        ARGS: ${{ inputs.args }}
+    - name: Install in a VM
+      id: run
+      shell: bash
+      run: |
+        echo "logs=preseed-validator-logs-$GITHUB_JOB-$(date +%s%N)" >> "$GITHUB_OUTPUT"   # unique per matrix job
+        pv="$GITHUB_ACTION_PATH/bin/preseed-validator"
+        if [ -n "$PRESEED" ] && [ -z "$PROFILE" ]; then
+            "$pv" test --preseed "$PRESEED" $ARGS
+        elif [ -n "$PROFILE" ] && [ -z "$PRESEED" ]; then
+            [ "$STRICT" = true ] && s=--strict || s=
+            "$pv" check $s "$PROFILE"
+            out="$GITHUB_ACTION_PATH/out/action"
+            rm -rf "$out"
+            "$pv" iso $s "$PROFILE" "$out"
+            "$pv" test --iso "$(ls "$out"/iso/*.iso)" $ARGS
+        else
+            echo "::error::give exactly one of the inputs preseed and profile"; exit 3
+        fi
+      env:
+        PRESEED: ${{ inputs.preseed }}
+        PROFILE: ${{ inputs.profile }}
+        STRICT: ${{ inputs.strict }}
+        ARGS: ${{ inputs.args }}
+    - name: Logs
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.run.outputs.logs }}
+        path: |
+          ${{ github.action_path }}/out/test/*/installer.log
+          ${{ github.action_path }}/out/test/*/screen.png
+          ${{ github.action_path }}/out/test/*/serial-*.log
+          ${{ github.action_path }}/out/action/build.log
+        if-no-files-found: ignore

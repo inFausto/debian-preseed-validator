@@ -1,0 +1,37 @@
+#!/bin/bash
+# =============================================================================
+# preseed-validator — one command for the generator, the ISO build and the VM harness.
+#
+#   preseed-validator default > profile.json         the default profile, to edit
+#   preseed-validator check [--strict] PROFILE       validate + install-tested coverage (exit 1 on errors)
+#   preseed-validator preseed [--strict] PROFILE     only the preseed, on stdout
+#   preseed-validator tree [--strict] PROFILE DIR    the generated build tree (as `make iso-amd64` reads it)
+#   preseed-validator iso [--strict] PROFILE DIR     tree + ISO: DIR/iso/*.iso (privileged container, ~15 min)
+#   preseed-validator test OPTIONS                   install in a VM: tools/test-install.sh (--help)
+#   preseed-validator matrix OPTIONS                 every case of a matrix: tools/test-matrix.sh (--help)
+#   preseed-validator web [--host H] [--port P]      the web app (http://localhost:8765)
+#
+# --strict: an option value no passing install test covers (tests/matrix-results.json) is an error.
+# =============================================================================
+set -euo pipefail
+REPO="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
+GEN="$REPO/validator/generator.py"
+usage() { sed -n '2,/^# ====/p' "$0" | sed 's/^# \{0,1\}//'; exit 3; }
+
+cmd=${1:-}; shift || true
+strict=()
+[ "${1:-}" = --strict ] && { strict=(--strict); shift; }
+case "$cmd" in
+    default) exec python3 "$GEN" --default ;;
+    check)   [ $# = 1 ] || usage; exec python3 "$GEN" "${strict[@]}" --check "$1" ;;
+    preseed) [ $# = 1 ] || usage; exec python3 "$GEN" "${strict[@]}" --preseed "$1" ;;
+    tree)    [ $# = 2 ] || usage; exec python3 "$GEN" "${strict[@]}" "$1" "$2" ;;
+    iso)     [ $# = 2 ] || usage
+             # build-profile-iso.sh stages without --strict: refuse untested values before the long build
+             [ ${#strict[@]} = 0 ] || python3 "$GEN" --strict --check "$1"
+             exec "$REPO/tools/build-profile-iso.sh" "$1" "$2" ;;
+    test)    exec "$REPO/tools/test-install.sh" "$@" ;;
+    matrix)  exec "$REPO/tools/test-matrix.sh" "$@" ;;
+    web)     exec python3 "$REPO/validator/server.py" "$@" ;;
+    *)       usage ;;
+esac

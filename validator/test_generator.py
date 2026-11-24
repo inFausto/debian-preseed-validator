@@ -1,4 +1,6 @@
 """python3 -m unittest discover -s validator   (from the repo root)"""
+import contextlib
+import io
 import json
 import os
 import sys
@@ -190,6 +192,27 @@ class Stage(unittest.TestCase):
             self.assertEqual(prof["accounts"]["root_password"], "***")
             self.assertFalse(os.path.exists(os.path.join(t, "tree", "validator")))
             self.assertEqual(os.stat(os.path.join(t, "tree", "rootfs/root/.ssh")).st_mode & 0o777, 0o700)
+
+
+class Cli(unittest.TestCase):
+    def check(self, p, *flags):
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
+            json.dump(p, f)
+            f.flush()
+            with contextlib.redirect_stdout(io.StringIO()):
+                return g.main(["generator.py", *flags, "--check", f.name])
+
+    def test_check_exit_codes(self):
+        self.assertEqual(self.check(profile()), 0)
+        self.assertEqual(self.check(profile(accounts__root_password="")), 1)
+        # no test results: every value is untested, a warning that --strict makes an error
+        no_results = {"cases": []}
+        orig, g.load_results = g.load_results, lambda path=g.RESULTS: no_results
+        try:
+            self.assertEqual(self.check(profile()), 0)
+            self.assertEqual(self.check(profile(), "--strict"), 1)
+        finally:
+            g.load_results = orig
 
 
 if __name__ == "__main__":

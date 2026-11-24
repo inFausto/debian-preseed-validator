@@ -14,6 +14,7 @@ the same "every assumption checked" rule the build script follows.
     (--strict: refuse option values no passing install test covers, tests/matrix-results.json)
     python3 validator/generator.py --default > profile.json
     python3 validator/generator.py --preseed PROFILE.json > preseed.cfg   # only the preseed
+    python3 validator/generator.py [--strict] --check PROFILE.json        # only validate + coverage
 """
 import copy
 import difflib
@@ -448,10 +449,19 @@ def preview(profile):
 def main(argv):
     strict = "--strict" in argv
     argv = [a for a in argv if a != "--strict"]
-    if argv[1:2] == ["--preseed"] and len(argv) == 3:
+    if argv[1:2] in (["--preseed"], ["--check"]) and len(argv) == 3:
         with open(argv[2]) as f:
             profile = json.load(f)
         v = validate(profile, strict)
+        if argv[1] == "--check":
+            for e in v["errors"]:
+                print(f"error: {e['field']}: {e['msg']}")
+            for w in v["warnings"]:
+                print(f"warning: {w['field']}: {w['msg']}")
+            c = v["coverage"]
+            print("install-tested: " + (f"yes ({c['passed']}/{c['cases']} cases passed, {c['date']})"
+                                        if c["tested"] else "no"))
+            return 1 if v["errors"] else 0
         if v["errors"]:
             print("ERROR: " + "; ".join(f"{e['field']}: {e['msg']}" for e in v["errors"]), file=sys.stderr)
             return 1

@@ -12,6 +12,6 @@ while IFS= read -r f; do
             python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" \
                 || { echo "FAIL $f"; fail=1; } ;;
     esac
-done < <(find build rootfs tools -type f | sort)
+done < <(find bin build rootfs tools -type f | sort)
 [ "$fail" = 0 ] && echo "ok: syntax"
 exit "$fail"
