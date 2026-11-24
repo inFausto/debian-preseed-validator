@@ -52,7 +52,7 @@ const fresh = () => structuredClone(META.default_profile);
 // ---------------------------------------------------------------- draft
 function saveDraft() {
   const d = structuredClone(P);
-  d.accounts.root_password = ""; d.accounts.password = "";      // passwords never in the browser storage
+  d.accounts.root_password = ""; d.accounts.password = ""; d.install.passphrase = "";   // secrets never in the browser storage
   try { localStorage.setItem(DRAFT, JSON.stringify(d)); } catch (e) { /* private mode */ }
 }
 function loadDraft() {
@@ -164,7 +164,7 @@ function renderSummary() {
     ["Root", P.accounts.lock_root ? "no password" : P.accounts.root_password ? "password set" : "password not set"],
     ["Services", [P.services.ssh && (P.services.ssh_password_auth ? "SSH" : "SSH (keys only)"),
       P.services.auto_updates && "automatic updates", P.services.ansible && "Ansible-ready"].filter(Boolean).join(", ") || "none"],
-    ["Install", `${META.partitioning[P.install.partitioning] || P.install.partitioning}${P.install.lvm ? " (LVM)" : ""} · then ${P.install.after_install}`],
+    ["Install", `${META.partitioning[P.install.partitioning] || P.install.partitioning}${P.install.encrypt ? " (encrypted)" : P.install.lvm ? " (LVM)" : ""} · then ${P.install.after_install}`],
     ["Install-tested", coverageText()],
   ];
   $("#summary").replaceChildren(...items.map(([k, v]) => el("div", { class: "card" }, el("b", { text: k }), el("span", { text: v }))));
@@ -292,7 +292,7 @@ async function loadJobs() {
 function exportProfile() {
   const withPw = confirm("Include the passwords in the file?\n\nOK = yes (keep it safe) · Cancel = no");
   const d = structuredClone(P);
-  if (!withPw) { d.accounts.root_password = ""; d.accounts.password = ""; }
+  if (!withPw) { d.accounts.root_password = ""; d.accounts.password = ""; d.install.passphrase = ""; }
   const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: "application/json" })),
     download: `preseed-validator-${P.profile_name || "profile"}.json` });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);

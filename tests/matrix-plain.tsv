@@ -10,3 +10,6 @@ pt-br	{"system": {"locale": "pt_BR", "keyboard": "br", "timezone": "America/Sao_
 nl-uefi	{"system": {"locale": "nl_NL", "keyboard": "nl", "timezone": "Europe/Amsterdam"}}	--uefi
 pl	{"system": {"locale": "pl_PL", "keyboard": "pl", "timezone": "Europe/Warsaw"}}	
 en-gb	{"system": {"locale": "en_GB", "keyboard": "gb", "timezone": "Europe/London"}}	
+crypt	{"install": {"encrypt": true, "passphrase": "test-passphrase"}}	--passphrase test-passphrase
+crypt-home-uefi	{"install": {"partitioning": "home", "encrypt": true, "passphrase": "test-passphrase"}}	--uefi --passphrase test-passphrase
+crypt-multi-nvme	{"install": {"partitioning": "multi", "encrypt": true, "passphrase": "test-passphrase"}}	--disk-bus nvme --passphrase test-passphrase

@@ -23,7 +23,17 @@ CI re-runs the whole matrix weekly and whenever Debian publishes a new trixie in
 | GitHub Action, MCP server, web app | `action.yml`, `validator/mcp_server.py`, `validator/server.py` |
 | Tests | `validator/test_generator.py` (`make check`) |
 
-Not covered yet: encrypted disks, Debian releases other than 13 trixie, architectures other than amd64.
+Not covered yet: Debian releases other than 13 trixie, architectures other than amd64, TPM2 auto-unlock of
+encrypted disks.
+
+## Encrypted disks
+
+`"install": {"encrypt": true, "passphrase": "..."}`: LUKS with LVM inside, any partitioning scheme; the
+passphrase is asked at every boot. d-i has no hashed form for it, so **the passphrase is in clear text in the
+preseed inside the ISO**: keep the ISO private and change the passphrase after the install
+(`cryptsetup luksChangeKey /dev/<partition>`). Every ISO carries `cryptsetup`, so encryption is a preseed-level
+option the matrix tests on the plain base. The harness proves it with `--passphrase P`: it types P at the unlock
+prompt of the first boot, on the serial console (so `--passphrase` implies `--serial-target`).
 
 ## CLI
 
@@ -66,7 +76,7 @@ claude mcp add preseed-validator -- /path/to/debian-preseed-validator/bin/presee
 Stdio, standard library only. Tools: `default_profile`, `check_profile` (validation + install-tested coverage),
 `generate_preseed` (profile -> preseed.cfg) and `test_preseed` (a real install in a VM on the machine running the
 server: 5-40 minutes, needs QEMU/KVM; a generated preseed needs `iso`, an ISO built here). `test_preseed` takes
-typed options only (`uefi`, `disk_bus`, `disks`, `no_network`, `dist`, `timeout`): no free-form harness flags.
+typed options only (`uefi`, `disk_bus`, `disks`, `no_network`, `dist`, `timeout`, `passphrase`): no free-form harness flags.
 For long installs, raise the client's tool timeout (Claude Code: `MCP_TOOL_TIMEOUT`, in ms). An install
 runs in the background of the server: other calls are still answered, and cancelling the call (or closing the
 client) stops the VM.
@@ -100,7 +110,8 @@ gzip, python3, gpgv, and bsdtar for `--iso`. Logs go to `out/test/`.
 
 More options: `--uefi` (OVMF), `--disks N`, `--disk-bus virtio|sata|nvme`, `--media usb|cdrom`,
 `--no-network` (install without a network card), `--serial-target` (login prompt on the serial port of the
-installed system, for profiles without SSH), and `--iso X --preseed P`
+installed system, for profiles without SSH), `--passphrase P` (encrypted disk: type P at the unlock prompt), and
+`--iso X --preseed P`
 (the ISO's own installer with another preseed, to test preseed-level options without a rebuild).
 `--ssh USER --key FILE` logs in after the boot and checks what Ansible needs: passwordless sudo, python3.
 
@@ -124,7 +135,7 @@ added to the system come from the base ISO.
 real install. The generator checks every profile against it: a value no passing case covers is a warning (an
 error with `--strict`, or "Only install-tested options" in the web app), a value that failed is always an error.
 
-What counts: language, partitioning (+ LVM), after installation, root account, user (none / with sudo /
+What counts: language, partitioning (+ LVM or encrypted), after installation, root account, user (none / with sudo /
 without sudo), SSH on/off, SSH login, Ready for Ansible, automatic updates. Each value must have passed at least
 once; independent options are not multiplied out. The matrix swaps only the preseed of a base ISO, so values the
 ISO carries itself (SSH login, Ansible, automatic updates) count from the base profile that was installed. Two

@@ -48,6 +48,7 @@ TOOLS = [
          "disk_bus": {"type": "string", "enum": ["virtio", "sata", "nvme"]},
          "disks": {"type": "integer", "minimum": 1, "maximum": 4},
          "no_network": {"type": "boolean", "description": "Install without a network card"},
+         "passphrase": {"type": "string", "description": "Encrypted disk: typed at the unlock prompt of the 1st boot"},
          "timeout": {"type": "integer", "minimum": 1, "maximum": 240, "description": "Minutes (default 40)"}}}},
 ]
 RUNNING = {}                    # request id -> Popen of a running test_preseed
@@ -65,7 +66,7 @@ def test_preseed(a, mid=None):
     # typed options only: no free-form harness flags (e.g. --playbook runs Ansible on this host)
     opts = []
     for key, flag in (("iso", "--iso"), ("dist", "--dist"), ("disk_bus", "--disk-bus"),
-                      ("disks", "--disks"), ("timeout", "--timeout")):
+                      ("disks", "--disks"), ("timeout", "--timeout"), ("passphrase", "--passphrase")):
         if a.get(key) is not None:
             opts += [flag, str(a[key])]
     opts += [f for key, f in (("uefi", "--uefi"), ("no_network", "--no-network")) if a.get(key)]

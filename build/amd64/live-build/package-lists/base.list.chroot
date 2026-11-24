@@ -6,3 +6,6 @@ curl
 ca-certificates
 nano
 less
+# encrypted installs (install.encrypt): unlock at boot. In every ISO, so encryption stays a preseed option
+cryptsetup
+cryptsetup-initramfs

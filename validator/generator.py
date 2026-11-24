@@ -78,7 +78,9 @@ def default_profile():
                      "ansible": False},
         "packages": {"extra": []},
         # lvm: the same layout, as logical volumes (resizable later)
-        "install": {"partitioning": "atomic", "lvm": False, "after_install": "poweroff"},
+        # encrypt: LUKS with LVM inside, unlocked by the passphrase at every boot
+        "install": {"partitioning": "atomic", "lvm": False, "after_install": "poweroff",
+                    "encrypt": False, "passphrase": ""},
     }
 
 
@@ -159,6 +161,12 @@ def validate(profile, strict=False):
     for k in ("root_password", "password"):
         if "\n" in acc[k] or "\r" in acc[k]:
             E(f"accounts.{k}", "password: no line breaks")
+    pp = p["install"]["passphrase"]
+    if p["install"]["encrypt"]:
+        if len(pp) < 8 or pp != pp.strip() or "\n" in pp or "\r" in pp:
+            E("install.passphrase", "disk passphrase: at least 8 characters, no line breaks or outer spaces")
+        W("install.passphrase", "the disk passphrase is in clear text in the ISO (d-i has no hashed form): "
+                                "keep the ISO private, change it after the install (cryptsetup luksChangeKey)")
     if acc["user"]:
         if not RE_USER.match(acc["user"]) or acc["user"] in RESERVED_USERS:
             E("accounts.user", "invalid or reserved Linux user name")
@@ -227,7 +235,8 @@ def facets(profile, base=None):
     return {
         # in the preseed
         "locale": p["system"]["locale"],
-        "partitioning": p["install"]["partitioning"] + (" + LVM" if p["install"]["lvm"] else ""),
+        "partitioning": p["install"]["partitioning"] + (" + encrypted" if p["install"]["encrypt"]
+                                                        else " + LVM" if p["install"]["lvm"] else ""),
         "after_install": p["install"]["after_install"],
         "root": "no password (user has sudo)" if a["lock_root"] else "password",
         "user": "none" if not a["user"] else ("with sudo" if a["user_sudo"] or a["lock_root"] else "without sudo"),
@@ -330,7 +339,17 @@ def gen_preseed(text, p):
     text = sub_once(text, r"^d-i netcfg/get_hostname string .*$", f"d-i netcfg/get_hostname string {s['hostname']}", W)
     text = sub_once(text, r"^d-i netcfg/get_domain string .*$", f"d-i netcfg/get_domain string {s['domain']}", W)
     text = sub_once(text, r"^d-i time/zone string .*$", f"d-i time/zone string {s['timezone']}", W)
-    if p["install"]["lvm"]:
+    if p["install"]["encrypt"]:
+        pp = p["install"]["passphrase"]
+        text = sub_once(text, r"^d-i partman-auto/method string regular$",
+                        "# encrypted: LUKS + LVM. The passphrase is in clear text, d-i has no hashed form\n"
+                        "d-i partman-auto/method string crypto\n"
+                        f"d-i partman-crypto/passphrase password {pp}\n"
+                        f"d-i partman-crypto/passphrase-again password {pp}\n"
+                        "d-i partman-crypto/weak_passphrase boolean true\n"
+                        "# no random overwrite of the whole disk first (hours on a big disk)\n"
+                        "d-i partman-auto-crypto/erase_disks boolean false", W)
+    elif p["install"]["lvm"]:
         text = sub_once(text, r"^d-i partman-auto/method string regular$", "d-i partman-auto/method string lvm", W)
     text = sub_once(text, r"^d-i partman-auto/choose_recipe select .*$",
                     f"d-i partman-auto/choose_recipe select {p['install']['partitioning']}", W)
@@ -417,6 +436,7 @@ def redacted(p):
     r = copy.deepcopy(p)
     r["accounts"]["root_password"] = "***" if r["accounts"]["root_password"] else ""
     r["accounts"]["password"] = "***" if r["accounts"]["password"] else ""
+    r["install"]["passphrase"] = "***" if r["install"]["passphrase"] else ""
     return r
 
 
@@ -468,6 +488,7 @@ def preview(profile):
         old = read_repo(rel) if os.path.exists(path) else None
         if rel == PRESEED:
             new = re.sub(r"(password-crypted password ).*", r"\1<hash SHA-512>", new)
+            new = re.sub(r"(partman-crypto/passphrase(-again)? password ).*", r"\1<disk passphrase>", new)
         diff = "".join(difflib.unified_diff((old or "").splitlines(True), new.splitlines(True),
                                             f"a/{rel}", f"b/{rel}", n=2))
         out.append({"path": rel, "status": "new" if old is None else ("changed" if diff else "same"),

@@ -184,6 +184,19 @@ class Coverage(unittest.TestCase):
             self.assertIn(field, [e["field"] for e in g.validate(p)["errors"]], field)
         self.assertIn("packages.extra", [e["field"] for e in g.validate(profile(packages__extra=["vim\n"]))["errors"]])
 
+    def test_encrypted_disk(self):
+        p = profile(install__encrypt=True, install__passphrase="disk-secret-1")
+        new = preseed(p)
+        self.assertIn("d-i partman-auto/method string crypto", new)
+        self.assertIn("d-i partman-crypto/passphrase-again password disk-secret-1", new)
+        self.assertEqual(g.facets(p)["partitioning"], "atomic + encrypted")
+        self.assertEqual(g.redacted(g.normalize(p))["install"]["passphrase"], "***")
+        shown = next(f["content"] for f in g.preview(p) if f["path"] == g.PRESEED)
+        self.assertNotIn("disk-secret-1", shown)
+        for bad in ("short", " disk-secret-1", "disk\nsecret-1"):
+            self.assertIn("install.passphrase", [e["field"] for e in
+                                                 g.validate(profile(install__encrypt=True, install__passphrase=bad))["errors"]])
+
     def test_wrong_types_are_errors_not_crashes(self):
         for p, field in ((profile(system__hostname=None), "system.hostname"),
                          (profile(accounts__lock_root="false"), "accounts.lock_root"),

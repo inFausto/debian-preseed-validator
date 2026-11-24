@@ -25,6 +25,8 @@
 #   --serial-target    give the INSTALLED system a serial console, so a system without SSH can be checked
 #                      by its login prompt: appends "debian-installer/add-kernel-opts" to the preseed (any
 #                      console=ttyS on the installer's own command line moves d-i to serial = English only)
+#   --passphrase P     encrypted disk: at the 1st boot, type P at the unlock prompt. Implies --serial-target
+#                      (the prompt goes to the serial console, where the harness can answer it)
 #   --boot-args "..."  extra installer boot options (e.g. "auto=true priority=critical")
 #   --keep             keep the disk image after a pass
 #
@@ -47,7 +49,7 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 
-PRESEED= ISO= DIST=trixie TIMEOUT=40 DISK=20 KEEP=0 USER_ARGS= UEFI=0 DISKS=1 BUS=virtio SSH_USER= SSH_KEY= MEDIA=usb PLAYBOOK= NONET=0 SERIAL_TARGET=0
+PRESEED= ISO= DIST=trixie TIMEOUT=40 DISK=20 KEEP=0 USER_ARGS= UEFI=0 DISKS=1 BUS=virtio SSH_USER= SSH_KEY= MEDIA=usb PLAYBOOK= NONET=0 SERIAL_TARGET=0 PASSPHRASE=
 while [ $# -gt 0 ]; do
     case "$1" in
         --preseed) PRESEED=$(realpath "$2"); shift ;;
@@ -60,6 +62,7 @@ while [ $# -gt 0 ]; do
         --uefi) UEFI=1 ;;
         --no-network) NONET=1 ;;
         --serial-target) SERIAL_TARGET=1 ;;
+        --passphrase) PASSPHRASE=$2; SERIAL_TARGET=1; shift ;;
         --media) MEDIA=$2; shift ;;
         --ssh) SSH_USER=$2; shift ;;
         --playbook) PLAYBOOK=$(realpath "$2"); shift ;;
@@ -280,10 +283,36 @@ echo "install ok: ended by itself after ~${mins} min"
 # 3. First boot of the installed disk: login prompt on the serial console, or SSH banner
 # -----------------------------------------------------------------------------
 PORT=$(( 20000 + RANDOM % 20000 ))
+SERIAL=(-serial "file:$W/serial-boot.log")
+if [ -n "$PASSPHRASE" ]; then
+    # serial console as a socket (+ the same log file): the harness answers the unlock prompt on it
+    MON=$(mktemp -d /tmp/pv-mon.XXXXXX)
+    SERIAL=(-chardev "socket,id=s0,path=$MON/serial,server=on,wait=off,logfile=$W/serial-boot.log" -serial chardev:s0)
+fi
 "${VM[@]}" -monitor none -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$PORT-:22" \
-    -serial "file:$W/serial-boot.log" 2>/dev/null &
+    "${SERIAL[@]}" 2>/dev/null &
 QPID=$!
-trap 'kill $QPID 2>/dev/null || true' EXIT
+trap 'kill $QPID 2>/dev/null || true; [ -z "$PASSPHRASE" ] || rm -rf "$MON"' EXIT
+if [ -n "$PASSPHRASE" ]; then
+    # cryptsetup's prompt: "Please unlock disk vda5_crypt:"; the passphrase via the environment, not argv
+    PV_PASSPHRASE=$PASSPHRASE python3 - "$MON/serial" <<'PY' &
+import os, socket, sys, time
+for _ in range(50):
+    try:
+        s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); break
+    except OSError:
+        time.sleep(0.2)
+buf, end = b"", time.time() + 300
+s.settimeout(5)
+while time.time() < end and b"unlock disk" not in buf.lower():
+    try:
+        buf = (buf + s.recv(4096))[-4096:]
+    except socket.timeout:
+        pass
+s.sendall(os.environ["PV_PASSPHRASE"].encode() + b"\n")
+time.sleep(2)
+PY
+fi
 how=
 for _ in $(seq 1 100); do                      # ~5 min
     sleep 3

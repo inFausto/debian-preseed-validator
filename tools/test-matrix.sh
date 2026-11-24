@@ -101,6 +101,8 @@ def clean(p):          # test data only, but no keys or passwords in a file that
     p["services"]["ssh_keys"] = "<key>" if p["services"].get("ssh_keys") else ""
     for k in ("root_password", "password"):
         p["accounts"][k] = "***" if p["accounts"].get(k) else ""
+    if p.get("install", {}).get("passphrase"):
+        p["install"]["passphrase"] = "***"
     return p
 status = dict(l.rstrip("\n").split("\t") for l in open(m + "/status"))
 cases = []
