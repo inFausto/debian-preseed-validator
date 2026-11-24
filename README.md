@@ -84,7 +84,7 @@ Any `preseed.cfg` (netboot installer, the file injected into its initrd) or an I
 
 ```sh
 tools/test-install.sh --preseed path/to/preseed.cfg   # Debian trixie netboot, --dist to change
-tools/test-install.sh --iso out/amd64/debian-preseed-1.0.0-amd64.iso
+tools/test-install.sh --iso out/amd64/debian-preseed-1.0.1-amd64.iso
 ```
 
 The installer boots exactly as from a USB stick: same boot options, normal screen console. No serial
