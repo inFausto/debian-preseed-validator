@@ -33,6 +33,20 @@ jobs:
           [ "${{ github.event_name }}" = workflow_dispatch ] && run=true
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
+  # action.yml's profile mode, as a user runs it: check --strict, build the ISO, install it (~20 min)
+  action-profile:
+    needs: detect
+    if: needs.detect.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./
+        with:
+          profile: tests/base-profile-plain.json
+          strict: "true"
+          args: --uefi
+
   matrix:
     needs: detect
     if: needs.detect.outputs.run == 'true'
