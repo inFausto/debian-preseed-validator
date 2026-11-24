@@ -174,6 +174,16 @@ class Coverage(unittest.TestCase):
         self.assertIn(("services.ansible", "off"),
                       [(u["field"], u["value"]) for u in g.coverage(plain_case, r)["untested"]])
 
+    def test_newlines_and_bad_names_rejected(self):
+        bad = {"accounts.user": profile(accounts__user="anna\n", accounts__password="segreto123"),
+               "system.hostname": profile(system__hostname="box\n"),
+               "system.domain": profile(system__domain="lan\n"),
+               "accounts.root_password": profile(accounts__root_password="ab\nsecretlong"),
+               "profile_name": profile(profile_name='x"\r\nSet-Cookie: a=b')}
+        for field, p in bad.items():
+            self.assertIn(field, [e["field"] for e in g.validate(p)["errors"]], field)
+        self.assertIn("packages.extra", [e["field"] for e in g.validate(profile(packages__extra=["vim\n"]))["errors"]])
+
     def test_strict_turns_warnings_into_errors(self):
         p = profile(system__locale="fr_FR")
         loose, strict = g.validate(p), g.validate(p, strict=True)

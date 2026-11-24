@@ -102,10 +102,12 @@ def normalize(profile):
 # --------------------------------------------------------------------------
 # Validation: list of {"field": dotted path, "msg": text}; warnings separate
 # --------------------------------------------------------------------------
-RE_HOST = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
-RE_USER = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
-RE_TZ = re.compile(r"^(UTC|[A-Z][A-Za-z_]+(/[A-Za-z0-9_+-]+){1,2})$")
-RE_PKG = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
+# \Z, not $: "$" also matches before a final newline, and "anna\n" breaks sudoers
+RE_HOST = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\Z")
+RE_USER = re.compile(r"^[a-z_][a-z0-9_-]{0,31}\Z")
+RE_TZ = re.compile(r"^(UTC|[A-Z][A-Za-z_]+(/[A-Za-z0-9_+-]+){1,2})\Z")
+RE_PKG = re.compile(r"^[a-z0-9][a-z0-9+.-]+\Z")
+RE_NAME = re.compile(r"^[A-Za-z0-9._-]{1,40}\Z")
 
 
 def validate(profile, strict=False):
@@ -116,6 +118,8 @@ def validate(profile, strict=False):
     W = lambda f, m: warn.append({"field": f, "msg": m})
     s, acc, sv = p["system"], p["accounts"], p["services"]
 
+    if not RE_NAME.match(p["profile_name"]):
+        E("profile_name", "profile name: letters, digits, '.', '_' and '-' (max 40)")
     if s["locale"] not in LOCALES:
         E("system.locale", "unsupported language")
     if s["keyboard"] not in KEYBOARDS:
@@ -125,11 +129,15 @@ def validate(profile, strict=False):
         E("system.timezone", "unknown time zone (e.g. Europe/Rome)")
     if not RE_HOST.match(s["hostname"]):
         E("system.hostname", "hostname: lowercase letters, digits and '-' (max 63)")
-    if s["domain"] == "local" or not re.match(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$", s["domain"]):
+    if s["domain"] == "local" or not re.match(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\Z", s["domain"]):
         E("system.domain", "invalid domain ('local' is reserved for mDNS)")
 
     if not acc["lock_root"] and len(acc["root_password"]) < 6:
         E("accounts.root_password", "root password: at least 6 characters")
+    # openssl passwd -stdin hashes only the first line
+    for k in ("root_password", "password"):
+        if "\n" in acc[k] or "\r" in acc[k]:
+            E(f"accounts.{k}", "password: no line breaks")
     if acc["user"]:
         if not RE_USER.match(acc["user"]) or acc["user"] in RESERVED_USERS:
             E("accounts.user", "invalid or reserved Linux user name")
