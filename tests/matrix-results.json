@@ -1,7 +1,7 @@
 {
- "date": "2026-11-23",
+ "date": "2026-11-24",
  "installer": "cf5f674acf58a239e6273527cf61aa863e31e5444b048ae6a9ba3dc69a15c4c1",
- "runner": "arci",
+ "runner": "runnervmeozm8",
  "cases": [
   {
    "name": "bios",
@@ -25,7 +25,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -57,7 +57,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -95,7 +95,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -127,7 +127,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -165,7 +165,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -197,7 +197,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -235,7 +235,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -267,7 +267,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -305,7 +305,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -337,7 +337,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -375,7 +375,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -407,7 +407,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -445,7 +445,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -477,7 +477,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -515,7 +515,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -547,7 +547,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -585,7 +585,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -617,7 +617,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -655,7 +655,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -687,7 +687,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -725,7 +725,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -757,7 +757,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -795,7 +795,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -827,7 +827,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -865,7 +865,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -897,7 +897,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -935,7 +935,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -967,7 +967,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -1005,7 +1005,7 @@
     },
     "services": {
      "ssh": false,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": false
@@ -1037,7 +1037,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -1075,7 +1075,7 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
@@ -1107,7 +1107,77 @@
     },
     "services": {
      "ssh": true,
-     "ssh_password_auth": true,
+     "ssh_password_auth": false,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "ansible"
+  },
+  {
+   "name": "lvm-home",
+   "options": "",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": false,
+     "ssh_keys": "<key>",
+     "auto_updates": false,
+     "ansible": true
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "home",
+     "lvm": true,
+     "after_install": "poweroff"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-base",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "mtest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "tester",
+     "password": "***",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": false,
      "ssh_keys": "<key>",
      "auto_updates": false,
      "ansible": true
