@@ -1,0 +1,16 @@
+[Unit]
+Description=Bind the encrypted disk to the TPM 2.0 (first boot, install.tpm_unlock)
+# Enabled by the preseed only for install.tpm_unlock; runs once: the script deletes the key file.
+# At the 1st boot, not in the installer: the TPM measures the boot path, and only the installed system's own
+# boot path gives the PCR 7 value its later boots will have. Before SSH: a test's SSH banner means it is done
+ConditionPathExists=/root/.preseed-key
+Wants=tpm2.target
+After=tpm2.target local-fs.target
+Before=ssh.service ssh.socket
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/preseed-tpm-bind
+
+[Install]
+WantedBy=multi-user.target

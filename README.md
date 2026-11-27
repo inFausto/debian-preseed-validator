@@ -23,8 +23,7 @@ CI re-runs the whole matrix weekly and whenever Debian publishes a new trixie in
 | GitHub Action, MCP server, web app | `action.yml`, `validator/mcp_server.py`, `validator/server.py` |
 | Tests | `validator/test_generator.py` (`make check`) |
 
-Not covered yet: Debian releases other than 13 trixie, architectures other than amd64, TPM2 auto-unlock of
-encrypted disks.
+Not covered yet: Debian releases other than 13 trixie, architectures other than amd64.
 
 ## Encrypted disks
 
@@ -34,6 +33,22 @@ preseed inside the ISO**: keep the ISO private and change the passphrase after t
 (`cryptsetup luksChangeKey /dev/<partition>`). Every ISO carries `cryptsetup`, so encryption is a preseed-level
 option the matrix tests on the plain base. The harness proves it with `--passphrase P`: it types P at the unlock
 prompt of the first boot, on the serial console (so `--passphrase` implies `--serial-target`).
+
+### TPM2 unlock
+
+`"install": {"encrypt": true, "passphrase": "...", "tpm_unlock": true}`: the disk is also bound to the machine's
+TPM 2.0 (clevis, PCR 7), so it unlocks by itself; the passphrase keeps working as a fallback. UEFI machines with
+a TPM 2.0. The passphrase is needed **once, at the first boot**: the binding is made then
+(`preseed-tpm-bind.service`), because the TPM measures the boot path and only the installed system's own boot
+gives the value its later boots will have. Without a TPM the disk simply keeps asking the passphrase.
+
+**What PCR 7 protects:** a disk taken out of this machine and read elsewhere. **Not** someone who can boot
+another system on this machine: with Secure Boot off any live USB gives the same PCR 7, and with Secure Boot on so
+does any live system signed like Debian's boot loader (e.g. Ubuntu); such a system can ask the TPM for the key.
+
+The harness proves it with `--tpm --passphrase P` (a software TPM, swtpm): the first boot types P and binds,
+a second boot must come up without it. `--tpm-reset` gives the second boot a new TPM: the passphrase must still
+work.
 
 ## CLI
 
@@ -76,7 +91,7 @@ claude mcp add preseed-validator -- /path/to/debian-preseed-validator/bin/presee
 Stdio, standard library only. Tools: `default_profile`, `check_profile` (validation + install-tested coverage),
 `generate_preseed` (profile -> preseed.cfg) and `test_preseed` (a real install in a VM on the machine running the
 server: 5-40 minutes, needs QEMU/KVM; a generated preseed needs `iso`, an ISO built here). `test_preseed` takes
-typed options only (`uefi`, `disk_bus`, `disks`, `no_network`, `dist`, `timeout`, `passphrase`): no free-form harness flags.
+typed options only (`uefi`, `disk_bus`, `disks`, `no_network`, `dist`, `timeout`, `passphrase`, `tpm`): no free-form harness flags.
 For long installs, raise the client's tool timeout (Claude Code: `MCP_TOOL_TIMEOUT`, in ms). An install
 runs in the background of the server: other calls are still answered, and cancelling the call (or closing the
 client) stops the VM.
@@ -97,7 +112,9 @@ tools/test-install.sh --preseed path/to/preseed.cfg   # Debian trixie netboot, -
 tools/test-install.sh --iso out/amd64/debian-preseed-1.1.1-amd64.iso
 ```
 
-The installer boots exactly as from a USB stick: same boot options, normal screen console. No serial
+The installer boots as from a USB stick: its own kernel and boot options, normal screen console (QEMU starts
+the kernel directly, not through the firmware's boot loaders: only measured boot, the TPM's record, differs
+from a real USB boot). No serial
 console and no `priority=critical`, because both change which questions get asked (on a serial console
 d-i only offers English). Only logging is added: the installer's syslog, with every debconf question,
 is sent to the harness. Extra boot options are opt-in with `--boot-args`.
@@ -109,7 +126,7 @@ install also leaves a screenshot of the installer (`screen.png`). Needs QEMU (KV
 gzip, python3, gpgv, and bsdtar for `--iso`. Logs go to `out/test/`.
 
 More options: `--uefi` (OVMF), `--disks N`, `--disk-bus virtio|sata|nvme`, `--media usb|cdrom`,
-`--no-network` (install without a network card), `--serial-target` (login prompt on the serial port of the
+`--no-network` (install without a network card), `--tpm` / `--tpm-reset` (software TPM 2.0, see TPM2 unlock), `--serial-target` (login prompt on the serial port of the
 installed system, for profiles without SSH), `--passphrase P` (encrypted disk: type P at the unlock prompt), and
 `--iso X --preseed P`
 (the ISO's own installer with another preseed, to test preseed-level options without a rebuild).
@@ -135,7 +152,7 @@ added to the system come from the base ISO.
 real install. The generator checks every profile against it: a value no passing case covers is a warning (an
 error with `--strict`, or "Only install-tested options" in the web app), a value that failed is always an error.
 
-What counts: language, partitioning (+ LVM or encrypted), after installation, root account, user (none / with sudo /
+What counts: language, partitioning (+ LVM or encrypted), TPM unlock, after installation, root account, user (none / with sudo /
 without sudo), SSH on/off, SSH login, Ready for Ansible, automatic updates. Each value must have passed at least
 once; independent options are not multiplied out. The matrix swaps only the preseed of a base ISO, so values the
 ISO carries itself (SSH login, Ansible, automatic updates) count from the base profile that was installed. Two

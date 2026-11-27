@@ -197,6 +197,17 @@ class Coverage(unittest.TestCase):
             self.assertIn("install.passphrase", [e["field"] for e in
                                                  g.validate(profile(install__encrypt=True, install__passphrase=bad))["errors"]])
 
+    def test_tpm_unlock(self):
+        p = profile(install__encrypt=True, install__passphrase="disk-secret-1", install__tpm_unlock=True)
+        new = preseed(p)
+        self.assertIn("in-target systemctl enable preseed-tpm-bind.service || rm -f /target/root/.preseed-key", new)
+        self.assertEqual(new.count("disk-secret-1"), 2)      # only the two partman-crypto lines, never in a command
+        self.assertEqual(g.facets(p)["tpm_unlock"], "on")
+        self.assertIn("install.tpm_unlock", [e["field"] for e in g.validate(profile(install__tpm_unlock=True))["errors"]])
+        self.assertTrue(os.access(os.path.join(REPO, "rootfs/usr/local/sbin/preseed-tpm-bind"), os.X_OK))
+        self.assertIn("ExecStart=/usr/local/sbin/preseed-tpm-bind",
+                      stock("rootfs/etc/systemd/system/preseed-tpm-bind.service"))
+
     def test_wrong_types_are_errors_not_crashes(self):
         for p, field in ((profile(system__hostname=None), "system.hostname"),
                          (profile(accounts__lock_root="false"), "accounts.lock_root"),

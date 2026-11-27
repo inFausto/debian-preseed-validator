@@ -95,7 +95,8 @@
             <div class="pw"><input type="password" data-bind="install.passphrase" autocomplete="new-password">
             <button class="btn small" type="button" data-gen="install.passphrase">Generate</button>
             <button class="btn small ghost" type="button" data-toggle-pw>Show</button></div>
-            <small>Stored in clear text in the ISO: keep the ISO private, change it after the install.</small></label></div>
+            <small>Stored in clear text in the ISO: keep the ISO private, change it after the install.</small></label>
+          <label class="check" data-if="install.encrypt"><input type="checkbox" data-bind="install.tpm_unlock"><span>Unlock with the TPM<small>UEFI + TPM 2.0: no passphrase at boot on this machine; the passphrase stays as a fallback.</small></span></label></div>
         <div class="field"><span>When installation ends</span><div class="radios">
           <label><input type="radio" name="after" data-bind="install.after_install" value="poweroff"> Power off (remove the USB stick)</label>
           <label><input type="radio" name="after" data-bind="install.after_install" value="reboot"> Reboot</label></div></div>

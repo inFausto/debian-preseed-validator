@@ -32,7 +32,8 @@ runs:
       run: |
         sudo apt-get update -qq
         sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf cpio gpgv \
-            debian-archive-keyring libarchive-tools $(case " $ARGS " in *" --playbook "*) echo ansible-core ;; esac)
+            debian-archive-keyring libarchive-tools $(case " $ARGS " in *" --playbook "*) echo ansible-core ;; esac) \
+            $(case " $ARGS " in *" --tpm "*) echo swtpm swtpm-tools ;; esac)
       env:
         ARGS: ${{ inputs.args }}
     - name: Install in a VM

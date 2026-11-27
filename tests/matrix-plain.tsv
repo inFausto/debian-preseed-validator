@@ -13,3 +13,5 @@ en-gb	{"system": {"locale": "en_GB", "keyboard": "gb", "timezone": "Europe/Londo
 crypt	{"install": {"encrypt": true, "passphrase": "test-passphrase"}}	--passphrase test-passphrase
 crypt-home-uefi	{"install": {"partitioning": "home", "encrypt": true, "passphrase": "test-passphrase"}}	--uefi --passphrase test-passphrase
 crypt-multi-nvme	{"install": {"partitioning": "multi", "encrypt": true, "passphrase": "test-passphrase"}}	--disk-bus nvme --passphrase test-passphrase
+tpm-uefi	{"install": {"encrypt": true, "passphrase": "test-passphrase", "tpm_unlock": true}}	--uefi --tpm --passphrase test-passphrase
+tpm-fallback-uefi	{"install": {"partitioning": "home", "encrypt": true, "passphrase": "test-passphrase", "tpm_unlock": true}}	--uefi --tpm --tpm-reset --passphrase test-passphrase

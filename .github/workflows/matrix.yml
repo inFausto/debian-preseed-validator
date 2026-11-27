@@ -62,7 +62,7 @@ jobs:
       - name: Install QEMU, bsdtar, Ansible
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf cpio libarchive-tools ansible-core
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf cpio libarchive-tools ansible-core swtpm swtpm-tools
       - name: Base ISO + matrix + playbook
         run: |
           echo "${{ needs.detect.outputs.installer }}" > tests/installer.id

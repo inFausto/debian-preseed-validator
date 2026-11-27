@@ -9,3 +9,8 @@ less
 # encrypted installs (install.encrypt): unlock at boot. In every ISO, so encryption stays a preseed option
 cryptsetup
 cryptsetup-initramfs
+# TPM2 unlock (install.tpm_unlock): rootfs/usr/local/sbin/preseed-tpm-bind
+clevis
+clevis-luks
+clevis-tpm2
+clevis-initramfs

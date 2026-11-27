@@ -90,6 +90,7 @@ function onBound(ev) {
     if (l) { P.system.keyboard = l.keyboard; P.system.timezone = l.timezone; }
     syncInputs();
   }
+  if (path === "install.encrypt" && !P.install.encrypt) { P.install.tpm_unlock = false; syncInputs(); }   // its checkbox hides
   changed();
 }
 function changed() {
@@ -164,7 +165,7 @@ function renderSummary() {
     ["Root", P.accounts.lock_root ? "no password" : P.accounts.root_password ? "password set" : "password not set"],
     ["Services", [P.services.ssh && (P.services.ssh_password_auth ? "SSH" : "SSH (keys only)"),
       P.services.auto_updates && "automatic updates", P.services.ansible && "Ansible-ready"].filter(Boolean).join(", ") || "none"],
-    ["Install", `${META.partitioning[P.install.partitioning] || P.install.partitioning}${P.install.encrypt ? " (encrypted)" : P.install.lvm ? " (LVM)" : ""} · then ${P.install.after_install}`],
+    ["Install", `${META.partitioning[P.install.partitioning] || P.install.partitioning}${P.install.encrypt ? (P.install.tpm_unlock ? " (encrypted, TPM unlock)" : " (encrypted)") : P.install.lvm ? " (LVM)" : ""} · then ${P.install.after_install}`],
     ["Install-tested", coverageText()],
   ];
   $("#summary").replaceChildren(...items.map(([k, v]) => el("div", { class: "card" }, el("b", { text: k }), el("span", { text: v }))));

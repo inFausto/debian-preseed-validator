@@ -79,8 +79,9 @@ def default_profile():
         "packages": {"extra": []},
         # lvm: the same layout, as logical volumes (resizable later)
         # encrypt: LUKS with LVM inside, unlocked by the passphrase at every boot
+        # tpm_unlock: also bound to the TPM 2.0 (clevis): unlocks by itself, the passphrase stays as a fallback
         "install": {"partitioning": "atomic", "lvm": False, "after_install": "poweroff",
-                    "encrypt": False, "passphrase": ""},
+                    "encrypt": False, "passphrase": "", "tpm_unlock": False},
     }
 
 
@@ -168,6 +169,12 @@ def validate(profile, strict=False):
             E("install.passphrase", "disk passphrase: at least 8 characters, no line breaks, backslashes or outer spaces")
         W("install.passphrase", "the disk passphrase is in clear text in the ISO (d-i has no hashed form): "
                                 "keep the ISO private, change it after the install (cryptsetup luksChangeKey)")
+    if p["install"]["tpm_unlock"]:
+        if not p["install"]["encrypt"]:
+            E("install.tpm_unlock", "TPM unlock needs an encrypted disk")
+        W("install.tpm_unlock", "TPM unlock: UEFI machines with a TPM 2.0; the passphrase is needed once, at the "
+                                "1st boot. Bound to PCR 7 (Secure Boot state): it protects a disk taken out of this "
+                                "machine, NOT against someone who can boot another system on it (a live USB)")
     if acc["user"]:
         if not RE_USER.match(acc["user"]) or acc["user"] in RESERVED_USERS:
             E("accounts.user", "invalid or reserved Linux user name")
@@ -217,6 +224,7 @@ def validate(profile, strict=False):
 FACETS = {
     "locale": ("system.locale", "language"),
     "partitioning": ("install.partitioning", "partitioning"),
+    "tpm_unlock": ("install.tpm_unlock", "TPM unlock"),
     "after_install": ("install.after_install", "after installation"),
     "root": ("accounts.lock_root", "root account"),
     "user": ("accounts.user", "user"),
@@ -239,6 +247,7 @@ def facets(profile, base=None):
         "partitioning": p["install"]["partitioning"] + (" + encrypted" if p["install"]["encrypt"]
                                                         else " + LVM" if p["install"]["lvm"] else ""),
         "after_install": p["install"]["after_install"],
+        "tpm_unlock": "on" if p["install"]["tpm_unlock"] else "off",
         "root": "no password (user has sudo)" if a["lock_root"] else "password",
         "user": "none" if not a["user"] else ("with sudo" if a["user_sudo"] or a["lock_root"] else "without sudo"),
         "ssh": "on" if s["ssh"] else "off",
@@ -380,6 +389,14 @@ def gen_preseed(text, p):
     late = [f"in-target sh -c 'echo LANG={loc} > /etc/locale.conf'"]
     if user_sudo:
         late.append(f"in-target usermod -aG sudo {acc['user']}")
+    if p["install"]["tpm_unlock"]:
+        # the key file comes from this preseed (/preseed.cfg in the installer): the passphrase is never quoted
+        # in a command. preseed-tpm-bind.service binds at the 1st boot and deletes it. An ISO without the
+        # service (older than tpm_unlock): no key left behind, and the install does not stop on an error
+        late.append("printf %s \"$(sed -n 's|^d-i partman-crypto/passphrase password ||p' /preseed.cfg)\""
+                    " > /target/root/.preseed-key")
+        late.append("chmod 600 /target/root/.preseed-key")
+        late.append("in-target systemctl enable preseed-tpm-bind.service || rm -f /target/root/.preseed-key")
     if not p["services"]["ssh"]:
         text = replace_once(text, "in-target sh -c 'systemctl enable ssh || systemctl enable ssh.socket || true'; \\",
                             "in-target sh -c 'systemctl disable ssh ssh.socket || true'; \\", W)

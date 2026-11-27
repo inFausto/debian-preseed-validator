@@ -1,0 +1,20 @@
+#!/bin/sh
+# install.tpm_unlock, at the first boot (preseed-tpm-bind.service): bind the encrypted system disk to the TPM 2.0
+# (clevis, PCR 7 = Secure Boot state), so it unlocks by itself on this machine; the passphrase keeps working.
+# The key file was written by the preseed; it is deleted in every case.
+key=/root/.preseed-key
+# the disk the installer encrypted: /etc/crypttab, 2nd field UUID=... (not "the first LUKS disk": an older
+# encrypted disk in the same machine may come first)
+uuid=$(awk '!/^#/ && $2 ~ /^UUID=/ {sub("UUID=", "", $2); print $2; exit}' /etc/crypttab)
+dev=$( [ -n "$uuid" ] && blkid -U "$uuid")
+if [ ! -e /dev/tpmrm0 ]; then
+    echo "preseed-tpm-bind: no TPM 2.0 in this machine: the disk keeps asking the passphrase"
+elif [ -z "$dev" ]; then
+    echo "preseed-tpm-bind: no encrypted disk in /etc/crypttab: nothing to bind"
+elif clevis luks bind -y -k "$key" -d "$dev" tpm2 '{"pcr_ids":"7"}'; then
+    echo "preseed-tpm-bind: $dev bound to the TPM (PCR 7)"
+else
+    echo "preseed-tpm-bind: binding $dev FAILED: the disk keeps asking the passphrase"
+fi
+rm -f "$key"
+sync
