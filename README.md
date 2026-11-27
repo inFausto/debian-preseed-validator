@@ -109,7 +109,7 @@ Any `preseed.cfg` (netboot installer, the file injected into its initrd) or an I
 
 ```sh
 tools/test-install.sh --preseed path/to/preseed.cfg   # Debian trixie netboot, --dist to change
-tools/test-install.sh --iso out/amd64/debian-preseed-1.1.1-amd64.iso
+tools/test-install.sh --iso out/amd64/debian-preseed-1.2.0-amd64.iso
 ```
 
 The installer boots as from a USB stick: its own kernel and boot options, normal screen console (QEMU starts
