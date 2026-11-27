@@ -193,7 +193,7 @@ class Coverage(unittest.TestCase):
         self.assertEqual(g.redacted(g.normalize(p))["install"]["passphrase"], "***")
         shown = next(f["content"] for f in g.preview(p) if f["path"] == g.PRESEED)
         self.assertNotIn("disk-secret-1", shown)
-        for bad in ("short", " disk-secret-1", "disk\nsecret-1"):
+        for bad in ("short", " disk-secret-1", "disk\nsecret-1", "disk-secret-1\\"):
             self.assertIn("install.passphrase", [e["field"] for e in
                                                  g.validate(profile(install__encrypt=True, install__passphrase=bad))["errors"]])
 

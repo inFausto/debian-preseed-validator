@@ -163,8 +163,9 @@ def validate(profile, strict=False):
             E(f"accounts.{k}", "password: no line breaks")
     pp = p["install"]["passphrase"]
     if p["install"]["encrypt"]:
-        if len(pp) < 8 or pp != pp.strip() or "\n" in pp or "\r" in pp:
-            E("install.passphrase", "disk passphrase: at least 8 characters, no line breaks or outer spaces")
+        # a trailing "\" continues a preseed line: it would swallow the passphrase-again line and d-i would ask
+        if len(pp) < 8 or pp != pp.strip() or "\n" in pp or "\r" in pp or "\\" in pp:
+            E("install.passphrase", "disk passphrase: at least 8 characters, no line breaks, backslashes or outer spaces")
         W("install.passphrase", "the disk passphrase is in clear text in the ISO (d-i has no hashed form): "
                                 "keep the ISO private, change it after the install (cryptsetup luksChangeKey)")
     if acc["user"]:
