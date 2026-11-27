@@ -1,7 +1,7 @@
 {
- "date": "2026-11-24",
+ "date": "2026-11-27",
  "installer": "cf5f674acf58a239e6273527cf61aa863e31e5444b048ae6a9ba3dc69a15c4c1",
- "runner": "ip-10-0-142-147",
+ "runner": "ip-10-0-128-85",
  "cases": [
   {
    "name": "bios",
@@ -2073,6 +2073,152 @@
      "after_install": "poweroff",
      "encrypt": true,
      "passphrase": "***"
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "plain"
+  },
+  {
+   "name": "tpm-uefi",
+   "options": "--uefi --tpm --passphrase test-passphrase",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff",
+     "encrypt": true,
+     "passphrase": "***",
+     "tpm_unlock": true
+    }
+   },
+   "base_profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "atomic",
+     "lvm": false,
+     "after_install": "poweroff"
+    }
+   },
+   "base": "plain"
+  },
+  {
+   "name": "tpm-fallback-uefi",
+   "options": "--uefi --tpm --tpm-reset --passphrase test-passphrase",
+   "result": "PASS",
+   "profile": {
+    "profile_name": "ci-plain",
+    "system": {
+     "locale": "it_IT",
+     "keyboard": "it",
+     "timezone": "Europe/Rome",
+     "hostname": "ptest",
+     "domain": "lan"
+    },
+    "accounts": {
+     "root_password": "***",
+     "lock_root": false,
+     "user": "",
+     "password": "",
+     "user_sudo": true
+    },
+    "services": {
+     "ssh": true,
+     "ssh_password_auth": true,
+     "ssh_keys": "",
+     "auto_updates": true,
+     "ansible": false
+    },
+    "packages": {
+     "extra": []
+    },
+    "install": {
+     "partitioning": "home",
+     "lvm": false,
+     "after_install": "poweroff",
+     "encrypt": true,
+     "passphrase": "***",
+     "tpm_unlock": true
     }
    },
    "base_profile": {
