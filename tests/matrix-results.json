@@ -1,7 +1,7 @@
 {
- "date": "2026-11-27",
+ "date": "2026-11-30",
  "installer": "cf5f674acf58a239e6273527cf61aa863e31e5444b048ae6a9ba3dc69a15c4c1",
- "runner": "ip-10-0-128-85",
+ "runner": "runnervm0j63q",
  "cases": [
   {
    "name": "bios",
