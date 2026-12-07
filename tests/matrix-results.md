@@ -1,6 +1,6 @@
 # Test matrix results
 
-Run 2026-11-30 by `tools/ci-matrix.sh` on runnervm0j63q, Debian 13 trixie installer
+Run 2026-12-07 by `tools/ci-matrix.sh` on runnervmdxvd2, Debian 13 trixie installer
 `cf5f674acf58a239e6273527cf61aa863e31e5444b048ae6a9ba3dc69a15c4c1` (sha256 of its SHA256SUMS). Each case = generated preseed injected into the base ISO's
 installer, ISO attached as a USB stick unless `--media cdrom`. Machine-readable: `matrix-results.json`.
 
@@ -45,7 +45,7 @@ Default profile: root only, no Ansible, automatic updates. Checked by the SSH ba
 | pl | — | PASS | ~4 min | SSH banner on port 22 |
 | en-gb | — | PASS | ~4 min | SSH banner on port 22 |
 | crypt | --passphrase test-passphrase | PASS | ~5 min | login prompt on the serial console |
-| crypt-home-uefi | --uefi --passphrase test-passphrase | PASS | ~5 min | SSH banner on port 22 |
+| crypt-home-uefi | --uefi --passphrase test-passphrase | PASS | ~5 min | login prompt on the serial console |
 | crypt-multi-nvme | --disk-bus nvme --passphrase test-passphrase | PASS | ~5 min | login prompt on the serial console |
 | tpm-uefi | --uefi --tpm --passphrase test-passphrase | PASS | ~5 min | SSH banner on port 22 |
 | tpm-fallback-uefi | --uefi --tpm --tpm-reset --passphrase test-passphrase | PASS | ~5 min | SSH banner on port 22 |
